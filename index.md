@@ -40,7 +40,7 @@ This implementation guarantees identical, auditable, spec-compliant
 decimal arithmetic on every platform:
 
 - Ensures exactness for decimals up to 34 digits of precision
-- Provides five rounding directions
+- Provides the five IEEE 754 rounding directions, plus round-up and round-05up from the General Decimal Arithmetic Specification
 - Outperforms the IBM (libdecnumber) and Intel (libbid) reference libraries, and Python's libmpdec
 - Passes all three major industry correctness suites: IBM decTest, IBM fptest, and Intel libbid test vectors
 - Removes the "no good decimal option" barrier for the finance industry
