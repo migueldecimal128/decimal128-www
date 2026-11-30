@@ -184,9 +184,29 @@ separately written. The thesis was motivated by limits in FPgen's decimal
 algorithms: they could not solve simultaneous constraints on the inputs and the
 unbounded intermediate result, and had no algorithms at all for fused
 multiply-add or square root. Sayed-Ahmed's engines solve those constraints
-directly, and the thesis reports that its vectors found bugs in commercial
-decimal hardware and software. The format is shared with §2.2; the authors,
-the solvers, and the expected answers are not.
+directly. Each vector is built by choosing the intermediate result a corner case
+needs and solving for operands that produce it, so the expected answers come out
+of the generators' own arithmetic, not from running another decimal library.
+The format is shared with §2.2; the authors, the solvers, and the expected
+answers are not.
+
+The best evidence of that independence is what the vectors caught. The
+generators were built to verify SilMinds' commercial decimal hardware cores,
+under an EU-funded Egyptian project, and they found bugs in all five of its
+designs. They also found bugs in the fused multiply-add and square root of
+IBM's `decNumber` 3.68 — Cowlishaw's own reference library, the lineage behind
+§2.1. The thesis prints one of each, both in decimal64. A fused multiply-subtract
+for which `decNumber` returned `−5967184560400000E271` instead of the correct
+`−5967184560399999E271`, and a square root rounded toward −∞ for which it
+returned `…991E20` instead of `…990E20`: in both, the last digit was rounded the
+wrong way. Cowlishaw cooperated with the work and agreed to the results being
+published. A corpus that can find errors in the reference implementation of
+another corpus's lineage is not an echo of it.
+
+The thesis is also candid about the method's limits: generated test vectors can
+find bugs but cannot prove their absence. It suggests that square root and
+divide, which hardware computes iteratively, may ultimately need formal
+verification as well.
 
 Its distinguishing feature is **depth**. Six decimal128 sets — add/subtract,
 multiply, fused multiply-add (`a·b + c` and `a·b − c`), two divide sets, and
