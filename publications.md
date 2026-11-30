@@ -29,6 +29,7 @@ These whitepapers are written by Miguel and cover the technical foundation of de
 - [Benchmark Matrix](whitepapers/benchmark-matrix.html)
 - [Rounding as a Receiver (Explicit Rounding Control for Decimal Arithmetic in Concurrent Programs)](whitepapers/rounding-receiver.html)
 - [Round05Up (The Missing Rounding Direction in IEEE 754 Decimal Floating-Point Arithmetic)](whitepapers/round05up.html)
+- [RoundUnnecessary (Enforcing Exactness in Decimal Floating-Point Arithmetic)](whitepapers/round-unnecessary.html)
 
 </div>
 
