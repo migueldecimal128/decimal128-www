@@ -471,8 +471,8 @@ Claims about correctness should be checkable by strangers. These are.
   and §5; the core corpus grows from about 52,800 vectors to about nine million.
   The title changes from *Three Scripts, One Truth* to *Four Scripts, One Truth*,
   and the hand-authored suite moves from §2.4 to §2.5. The previous version is
-  preserved at tag
-  [`conformance-evidence-v1`](https://github.com/migueldecimal128/decimal128-www/blob/conformance-evidence-v1/whitepaper-conformance-evidence.md).
+  preserved at commit
+  [`2d96814`](https://github.com/migueldecimal128/decimal128-www/blob/2d96814aa22f72640be817dfa4a68766e4da3958/whitepaper-conformance-evidence.md).
 - **Original publication.** *Three Scripts, One Truth.*
 
 </div>
