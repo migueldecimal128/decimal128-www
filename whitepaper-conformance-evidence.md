@@ -1,25 +1,28 @@
 ---
 layout: default
 permalink: /whitepapers/conformance-evidence.html
-title: "Three Scripts, One Truth: Conformance Evidence — Decimal128"
-description: "The provenance and validity of decimal128's conformance evidence — how three independent test corpora, plus a fourth gap-filling suite, reconcile bit-for-bit across eight language implementations."
-heading: "Three Scripts, One Truth"
+title: "Four Scripts, One Truth: Conformance Evidence — Decimal128"
+description: "The provenance and validity of decimal128's conformance evidence — how four independent test corpora, plus a gap-filling suite of its own, reconcile bit-for-bit across eight language implementations."
+heading: "Four Scripts, One Truth"
 ---
 
 <div class="whitepaper" markdown="1">
 
 ### The provenance and validity of decimal128's conformance evidence
 
+*Last updated November 2026 — see [Revision history](#revision-history).*
+
 <div class="whitepaper-abstract" markdown="1">
 
 *How do you know a decimal arithmetic library is correct? Not by trusting its
 author. You know it the way the Rosetta Stone was decoded: by taking the same
 statement, written independently in different scripts by parties who never
-coordinated, and confirming they agree. decimal128 is checked against three such
+coordinated, and confirming they agree. decimal128 is checked against four such
 scripts — from IBM's software-decimal lineage, IBM's hardware-verification
-lineage, and Intel's implementation lineage — plus a fourth suite written to
-cover what the first three do not. Over fifty thousand test vectors reconcile to
-one answer, bit for bit, in eight independent language implementations.*
+lineage, Intel's implementation lineage, and Cairo University's academic
+verification research — plus a suite of its own written to cover what the four
+do not. Nearly nine million test vectors reconcile to one answer, bit for bit,
+in eight independent language implementations.*
 
 </div>
 
@@ -49,12 +52,13 @@ where the evidence comes from, how much of it there is, how the sources
 disagree, and why their agreement — once the disagreements are understood —
 constitutes a strong validity argument.
 
-## 2. Three independent authorities
+## 2. Four independent authorities
 
-The three external corpora are not three copies of one test suite. They come
-from three distinct engineering traditions, were built for three different
-purposes, and encode their numbers in three incompatible notations. That
-independence is the whole point; it is worth stating precisely.
+The four external corpora are not four copies of one test suite. They come
+from four distinct engineering traditions, were built for different purposes,
+and encode their numbers in three incompatible notations. That independence is
+the whole point; it is worth stating precisely — including, in §2.4, where it is
+partial.
 
 ### 2.1 IBM / Mike Cowlishaw — the General Decimal Arithmetic testcases (`dectest`)
 
@@ -158,10 +162,51 @@ are retained, while Intel's further transcendental *extensions* (trigonometry,
 `erf`, `cbrt`, `pow`, …), none of which IEEE 754 requires, are consciously
 excluded, each with a recorded reason.
 
-### 2.4 The fourth script — hand-authored `native` cases
+### 2.4 Cairo University — Sayed-Ahmed and Fahmy's decimal verification vectors
 
-Three external corpora, however independent, still share a blind spot: they test
-what their authors thought to test. A fourth suite, **`native`**, is authored
+The fourth corpus comes from academic research into *how to verify* decimal
+hardware. At Cairo University, Amr Sayed-Ahmed, supervised by Hossam A. H.
+Fahmy, built five constraint-solving test generators — for add/subtract,
+multiply, fused multiply-add, square root, and divide — and published the
+decimal128 vectors they produce.
+
+> *Verification of Decimal Floating-Point Operations*, Amr A.-F. R.
+> Sayed-Ahmed, MSc thesis (supervisor Hossam A. H. Fahmy), Faculty of
+> Engineering, Cairo University, 2011. Vectors and thesis from Fahmy's
+> [*Arithmetic operations debugging and verification*](http://eece.cu.edu.eg/~hfahmy/arith_debug/)
+> page; free to use for any purpose, with credit to the authors requested.
+
+This corpus is related to the IBM Haifa one, and the relationship should be
+stated plainly. It writes its vectors in FPgen's notation and organizes them by
+FPgen-style coverage models (rounding, sticky bit, cancellation, trailing zeros,
+overflow, underflow, clamping, and so on). But the generators are new and
+separately written. The thesis was motivated by limits in FPgen's decimal
+algorithms: they could not solve simultaneous constraints on the inputs and the
+unbounded intermediate result, and had no algorithms at all for fused
+multiply-add or square root. Sayed-Ahmed's engines solve those constraints
+directly, and the thesis reports that its vectors found bugs in commercial
+decimal hardware and software. The format is shared with §2.2; the authors,
+the solvers, and the expected answers are not.
+
+Its distinguishing feature is **depth**. Six decimal128 sets — add/subtract,
+multiply, fused multiply-add (`a·b + c` and `a·b − c`), two divide sets, and
+square root — contribute **8,945,188 vectors across 110 files**, about 4.4
+million of them for fused multiply-add alone. Each file was checked against the
+authors' published MD5 checksums before use. Before import, every vector was
+also checked independently against Python's `decimal` module (value, exponent,
+sign, and flags, in all five rounding modes); all 8,945,188 agree. This corpus
+runs with **no skips**.
+
+The depth is concentrated, though. The Cairo vectors cover six operations
+deeply and nothing else: no conversions, comparisons, quantize, or
+transcendentals. They raise confidence that those six operations are correct.
+They do not widen what is covered; the other three corpora and the `native`
+suite still carry that.
+
+### 2.5 The gap-filling suite — hand-authored `native` cases
+
+Four external corpora, however independent, still share a blind spot: they test
+what their authors thought to test. A further suite, **`native`**, is authored
 directly against the decimal128 API to cover what the external corpora do not —
 the NaN-*propagating* `min`/`max` variants, specific string `FormatStyle`s,
 hand-built NaN payloads, predicate queries (`isQNaN`, `isFinite`), and the
@@ -170,12 +215,15 @@ standard than the corpus paths (see §6): they permit *no* skips.
 
 ## 3. One canonical language
 
-Three scripts, three notations. To compare them they must be decoded into one.
+Four scripts, three notations. To compare them they must be decoded into one.
 The **Rosetta harness** (`Rosetta.md`) does this: four parsers
 translate their native encodings — DPD hex, BID hex, decimal strings, letter
 flags, hex flag bytes, five different rounding vocabularies — into a single
 neutral test-case record of *operation, rounding, operands, expected result,
-expected flags*. From there, one dispatch core runs every vector the same way.
+expected flags*. The Cairo corpus reuses the FPgen parser, which needs only
+two additions: Cairo spells ties-to-away `h>` where `fptest` writes `=^`, and it
+adds the fused multiply-*subtract* token `*-`. From there, one dispatch core
+runs every vector the same way.
 
 The decode is deliberately total and auditable. Every operator token that
 appears in any corpus must be explicitly classified as **included** (mapped to a
@@ -198,7 +246,7 @@ string, so a missing or spurious `inexact` flag is a failure just as a wrong
 digit is.
 
 This is a far harder target than numerical agreement, and it is applied
-uniformly to all four sources. It is what elevates the exercise from "the
+uniformly to all five sources. It is what elevates the exercise from "the
 answers are about right" to "the answers are exactly, reproducibly, the standard
 ones."
 
@@ -250,14 +298,30 @@ in fact, evidence *for* independence: identical corpora would not diverge.
   Intel's own `log`/`log10` alike match this library bit-for-bit, with no skips
   at all.
 
+- **Fused multiply-subtract and a NaN's sign (`cairo`).** decimal128 has no
+  separate multiply-subtract entry point, so the harness composes Cairo's
+  `a·b − c` as `fma(a, b, −c)`. The obvious composition negates `c`
+  unconditionally, and that disagrees with the corpus when `c` is a NaN: Cairo
+  expects the NaN to come through with its original sign. IEEE 754-2019 (§6.3)
+  leaves the sign of a NaN result unspecified, so neither answer is wrong by the
+  standard. The harness follows the corpus and negates `c` only when it is not
+  a NaN. This is a choice about how a test composes an operation the library
+  does not provide, not a change to the library's arithmetic.
+
 - **Corpus errata.** The authorities are candid that their suites are imperfect.
   Cowlishaw's testcases state plainly that they are "experimental ('beta'
   versions), and they may contain errors … achieving the same results as the
   tests here is not a guarantee that an implementation complies with any
   Standard." In that spirit, one FPgen overflow file required correction before
   its expectations were internally consistent; it is retained under a name that
-  records the fact (`Decimal-Overflow-correctedByMTH`). Errata are handled in
-  the open, at the level of individual vectors, with the reasoning attached.
+  records the fact (`Decimal-Overflow-correctedByMTH`). Two Cairo files arrived
+  damaged at the source — they match the authors' own published checksums, so
+  the damage predates download. In one fused multiply-add file a 16 KB run of
+  `#` characters overwrote about a hundred vectors, leaving two unparseable
+  fragments; one square-root file contains a line with no operand. Those three
+  lines are deleted, and the before-and-after checksums are recorded. Errata are
+  handled in the open, at the level of individual vectors, with the reasoning
+  attached.
 
 Everything else — the overwhelming majority — agrees with no adjustment at all.
 
@@ -299,11 +363,13 @@ it.
   would surface as a Rosetta divergence, but these targeted oracles localize it to
   the exact primitive at fault.
 
-## 7. The result: fifty thousand agreements, eight times over
+## 7. The result: nine million agreements, eight times over
 
 After decoding, filtering to decimal128, and applying the §5 handling, the
-runnable core corpus is about **52,800 vectors**, with the public-API replay
-(§6) adding roughly **46,500** more. And this is not one program's success:
+runnable core corpus was about **52,800 vectors** before the Cairo corpus
+arrived; Cairo adds **8,945,188** more, for a core corpus of roughly **nine
+million**. The public-API replay (§6) then runs that corpus a second time. And
+this is not one program's success:
 decimal128 is implemented **eight independent times** — in C, Swift, Java,
 Kotlin, Rust, Go, C#, and Zig — from a shared architecture but with genuinely
 different code, compilers, and numeric primitives, all reading the *same* shared
@@ -311,18 +377,24 @@ corpus. That corpus passes, bit for bit, in every one.
 
 Stack the claims:
 
-- **Three independent external authorities** — Cowlishaw/IBM software decimal,
-  IBM Haifa hardware verification, Intel BID implementation — plus a fourth
-  gap-filling suite.
+- **Four independent external authorities** — Cowlishaw/IBM software decimal,
+  IBM Haifa hardware verification, Intel BID implementation, Cairo University
+  verification research — plus a gap-filling suite of the project's own.
 - **Three incompatible encodings** — DPD, BID, and decimal strings — so an
   encode/decode error cannot masquerade as a correct result across sources.
 - **Two NaN-propagation philosophies, two exception-model eras**, each
   reconciled explicitly rather than papered over.
 - **The strictest comparison available** — full bitwise value equality plus
   exact exception flags.
-- **~50,000 vectors**, agreeing **bit-for-bit**, across **eight independent
+- **~9 million vectors**, agreeing **bit-for-bit**, across **eight independent
   implementations**, reinforced by internal ladder-sibling identity and a
   full public-API replay.
+
+The size of that number needs one caveat. Almost all of it is the Cairo corpus,
+and Cairo covers six operations. The nine million figure measures how hard
+those six operations have been pushed, not how many operations have been
+tested. Breadth still comes from the other corpora and from the explicit
+include/exclude coverage report described in §3.
 
 No single one of these would be conclusive. Together they make the proposition —
 *decimal128 computes the result IEEE 754 prescribes* — about as thoroughly
@@ -332,8 +404,9 @@ externally corroborated as a software arithmetic library can be.
 
 The evidence is public and re-runnable. The corpora are redistributed verbatim
 in the `decimal128-resources` repository under
-`rosetta/{dectest,fptest,intel,native}`, with each source's original license and
-copyright preserved. Every port consumes that repository as a pinned submodule
+`rosetta/{cairo,dectest,fptest,intel,native}`, with each source's original
+license and copyright preserved; the Cairo files are stored with the authors'
+MD5 checksums and a copy of the thesis that documents them. Every port consumes that repository as a pinned submodule
 and runs the Rosetta harness as part of its ordinary test suite, so any reader
 can reproduce the bit-for-bit agreement from source. The harness itself is
 described in `Rosetta.md`; the operations it exercises are
@@ -353,11 +426,26 @@ Claims about correctness should be checkable by strangers. These are.
   IBM Haifa Research Labs, HLDVT 2003. Project site (via the Internet Archive):
   [documentation](https://web.archive.org/web/20081006095103/http://www.haifa.il.ibm.com/projects/verification/fpgen/doc.html),
   [test-suite download](https://web.archive.org/web/20190724031753/https://www.research.ibm.com/cgi-bin/haifa/test_suite_download.pl?first=elenag&second=webmaster).
+- A. A.-F. R. Sayed-Ahmed (supervisor H. A. H. Fahmy). *Verification of
+  Decimal Floating-Point Operations.* MSc thesis, Faculty of Engineering, Cairo
+  University, 2011. Test vectors:
+  [eece.cu.edu.eg/~hfahmy/arith_debug](http://eece.cu.edu.eg/~hfahmy/arith_debug/).
 - M. Cornea, C. Anderson, J. Harrison, P. Tang, E. Schneider, E. Gvozdev,
   C. Tsen. *Software Implementation of the IEEE 754R Decimal Floating-Point
   Arithmetic Using the Binary Encoding Format.* ARITH-18, 2007;
   *IEEE Trans. Computers*, 2009. Intel Decimal Floating-Point Math Library
   (`IntelRDFPMathLib`).
 - *IEEE Standard for Floating-Point Arithmetic*, IEEE 754-2008 and 754-2019.
+
+### Revision history
+
+- **November 2026.** Added the Cairo University decimal128 vectors (Sayed-Ahmed
+  and Fahmy) as a fourth external authority (§2.4), with their handling in §3
+  and §5; the core corpus grows from about 52,800 vectors to about nine million.
+  The title changes from *Three Scripts, One Truth* to *Four Scripts, One Truth*,
+  and the hand-authored suite moves from §2.4 to §2.5. The previous version is
+  preserved at tag
+  [`conformance-evidence-v1`](https://github.com/migueldecimal128/decimal128-www/blob/conformance-evidence-v1/whitepaper-conformance-evidence.md).
+- **Original publication.** *Three Scripts, One Truth.*
 
 </div>
