@@ -170,11 +170,14 @@ Fahmy, built five constraint-solving test generators — for add/subtract,
 multiply, fused multiply-add, square root, and divide — and published the
 decimal128 vectors they produce.
 
-> *Verification of Decimal Floating-Point Operations*, Amr A.-F. R.
-> Sayed-Ahmed, MSc thesis (supervisor Hossam A. H. Fahmy), Faculty of
-> Engineering, Cairo University, 2011. Vectors and thesis from Fahmy's
-> [*Arithmetic operations debugging and verification*](http://eece.cu.edu.eg/~hfahmy/arith_debug/)
-> page; free to use for any purpose, with credit to the authors requested.
+> [*Verification of Decimal Floating-Point Operations*](https://github.com/migueldecimal128/decimal128-resources/blob/main/rosetta/cairo/doc/2011_06_vdfp.pdf),
+> Amr A.-F. R. Sayed-Ahmed, MSc thesis (supervisor Hossam A. H. Fahmy), Faculty
+> of Engineering, Cairo University, 2011. The thesis and
+> [the vectors](https://github.com/migueldecimal128/decimal128-resources/tree/main/rosetta/cairo) were obtained from Fahmy's *Arithmetic operations
+> debugging and verification* page at Cairo University
+> (eece.cu.edu.eg/~hfahmy/arith_debug/); the vectors are free to use for any
+> purpose, with credit to the authors requested. Provenance, checksums and
+> format are recorded in the corpus [README](https://github.com/migueldecimal128/decimal128-resources/blob/main/rosetta/cairo/README.md).
 
 This corpus is related to the IBM Haifa one, and the relationship should be
 stated plainly. It writes its vectors in FPgen's notation and organizes them by
@@ -423,10 +426,13 @@ externally corroborated as a software arithmetic library can be.
 ## 8. Reproducibility
 
 The evidence is public and re-runnable. The corpora are redistributed verbatim
-in the `decimal128-resources` repository under
-`rosetta/{cairo,dectest,fptest,intel,native}`, with each source's original
+in the [`decimal128-resources`](https://github.com/migueldecimal128/decimal128-resources) repository under
+[`rosetta/`](https://github.com/migueldecimal128/decimal128-resources/tree/main/rosetta) — [`cairo`](https://github.com/migueldecimal128/decimal128-resources/tree/main/rosetta/cairo), [`dectest`](https://github.com/migueldecimal128/decimal128-resources/tree/main/rosetta/dectest),
+[`fptest`](https://github.com/migueldecimal128/decimal128-resources/tree/main/rosetta/fptest), [`intel`](https://github.com/migueldecimal128/decimal128-resources/tree/main/rosetta/intel), and [`native`](https://github.com/migueldecimal128/decimal128-resources/tree/main/rosetta/native) — with each source's original
 license and copyright preserved; the Cairo files are stored with the authors'
-MD5 checksums and a copy of the thesis that documents them. Every port consumes that repository as a pinned submodule
+MD5 checksums and a copy of the thesis that documents them. The per-source operator maps
+(the include/exclude coverage report of §3) and the expected per-file vector
+counts every port must reproduce are in the same directory. Every port consumes that repository as a pinned submodule
 and runs the Rosetta harness as part of its ordinary test suite, so any reader
 can reproduce the bit-for-bit agreement from source. The harness itself is
 described in `Rosetta.md`; the operations it exercises are
@@ -448,8 +454,9 @@ Claims about correctness should be checkable by strangers. These are.
   [test-suite download](https://web.archive.org/web/20190724031753/https://www.research.ibm.com/cgi-bin/haifa/test_suite_download.pl?first=elenag&second=webmaster).
 - A. A.-F. R. Sayed-Ahmed (supervisor H. A. H. Fahmy). *Verification of
   Decimal Floating-Point Operations.* MSc thesis, Faculty of Engineering, Cairo
-  University, 2011. Test vectors:
-  [eece.cu.edu.eg/~hfahmy/arith_debug](http://eece.cu.edu.eg/~hfahmy/arith_debug/).
+  University, 2011. [Thesis (copy)](https://github.com/migueldecimal128/decimal128-resources/blob/main/rosetta/cairo/doc/2011_06_vdfp.pdf);
+  [test vectors (copy)](https://github.com/migueldecimal128/decimal128-resources/tree/main/rosetta/cairo); originally published at
+  eece.cu.edu.eg/~hfahmy/arith_debug/.
 - M. Cornea, C. Anderson, J. Harrison, P. Tang, E. Schneider, E. Gvozdev,
   C. Tsen. *Software Implementation of the IEEE 754R Decimal Floating-Point
   Arithmetic Using the Binary Encoding Format.* ARITH-18, 2007;
