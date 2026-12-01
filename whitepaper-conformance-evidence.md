@@ -91,9 +91,9 @@ library also implements); exceptions are named as conditions (`Inexact`,
 `Clamped`, `Rounded`, `Subnormal`).
 
 In this project the `decQuad` operation files, plus the multi-precision
-transcendental files (`ln`, `exp`, `log10`), contribute **13,024 in-scope test
-vectors across 41 files**. Of these, 12,864 run and 160 are skipped, each with a
-recorded reason: they are the places where GDAS and IEEE 754-2019 part company
+transcendental files (`ln`, `exp`, `log10`), contribute **12,864 in-scope test
+vectors across 41 files**. Of these, 12,704 pass and 160 are skipped, each with
+a recorded reason: they are the places where GDAS and IEEE 754-2019 part company
 (§5).
 
 ### 2.2 IBM Haifa — FPgen and the `fptest` corpus
@@ -170,8 +170,8 @@ integers, and the transcendentals `exp`, `exp10`, `expm1`, `log`, `log10`,
 Intel's further transcendental extensions (trigonometric and hyperbolic
 functions, `erf`, gamma, `cbrt`, `hypot`, `exp2`, `log2`, …), conversions to the
 binary formats and to the other decimal widths, and conversions to 8-, 16- and
-32-bit integers. That leaves **31,423 in-scope vectors**: 28,149 run, and 3,274
-are skipped. Almost all of the skips (3,222) are one family that is out of
+32-bit integers. That leaves **28,149 in-scope vectors**: 24,875 pass, and
+3,274 are skipped. Almost all of the skips (3,222) are one family that is out of
 scope rather than in dispute — `lrint`/`lround` lines that Intel runs with a
 32-bit `long` result. The remaining 52 are genuine disagreements, listed in §5.
 
@@ -436,15 +436,17 @@ it.
 After decoding, filtering to decimal128, and applying the §5 handling, the
 runnable core corpus in each port is about **163,000 to 171,000 vectors**
 (depending on how many `native` files the port runs) from dectest, `fptest`,
-Intel and `native` together. Cairo adds **8,945,188** more, for a
-core corpus of about **9.1 million**. The public-API replay (§6) then runs that
+Intel and `native` together, of which 3,434 are skipped. Cairo adds
+**8,945,188** more, for a core corpus of about **9.1 million**. The public-API replay (§6) then runs that
 corpus a second time. Every port checks its run against a shared table of
 expected per-file counts, so a vector cannot silently drop out. And
 this is not one program's success:
 decimal128 is implemented **eight independent times** — in C, Swift, Java,
 Kotlin, Rust, Go, C#, and Zig — from a shared architecture but with genuinely
 different code, compilers, and numeric primitives, all reading the *same* shared
-corpus. That corpus passes, bit for bit, in every one.
+corpus. That corpus passes, bit for bit, in every one. The most recent full
+run, on 30 November 2026, produced the expected count for every file in every
+port, through both the core and the public-API runners, with no failures.
 
 Stack the claims:
 
