@@ -21,7 +21,7 @@ coordinated, and confirming they agree. decimal128 is checked against four such
 scripts — from IBM's software-decimal lineage, IBM's hardware-verification
 lineage, Intel's implementation lineage, and Cairo University's academic
 verification research — plus a suite of its own written to cover what the four
-do not. Nearly nine million test vectors reconcile to one answer, bit for bit,
+do not. More than nine million test vectors reconcile to one answer, bit for bit,
 in eight independent language implementations.*
 
 </div>
@@ -85,13 +85,16 @@ at 34, clamping on, the same format decimal128 implements. Operands appear as
 human-readable decimal strings, and separately in hexadecimal **Densely Packed Decimal
 (DPD)** — the compact encoding Cowlishaw co-designed, in which three decimal
 digits pack into ten bits. Rounding is named in words (`half_even`, `ceiling`,
-`floor`, `down`, `half_up`); exceptions are named as conditions (`Inexact`,
+`floor`, `down`, `half_up`, and the GDAS-only `up` and `05up`, which this
+library also implements); exceptions are named as conditions (`Inexact`,
 `Overflow`, `Division_by_zero`, `Invalid_operation`, and the non-signaling
 `Clamped`, `Rounded`, `Subnormal`).
 
 In this project the `decQuad` operation files, plus the multi-precision
-transcendental files (`ln`, `exp`, `log10`), contribute **14,288 test vectors
-across 40 files**.
+transcendental files (`ln`, `exp`, `log10`), contribute **13,024 in-scope test
+vectors across 41 files**. Of these, 12,864 run and 160 are skipped, each with a
+recorded reason: they are the places where GDAS and IEEE 754-2019 part company
+(§5).
 
 ### 2.2 IBM Haifa — FPgen and the `fptest` corpus
 
@@ -131,8 +134,9 @@ The `fptest` notation is its own: single-letter exception flags (`x u o z i`), a
 compact rounding code (`=0 =^ > < 0`), `Q`/`S` literals for quiet and signaling
 NaNs, and — critically — a separate **trap column** that records IEEE
 754-*1985* trap-handler behavior (see §5). The suite spans **roughly 37,000
-lines across nine files**; the decimal64 lines are filtered out, leaving the
-decimal128 vectors this library is responsible for.
+lines across nine files**; the decimal64 lines are filtered out, leaving
+**24,602 decimal128 vectors** — add, subtract, multiply, and divide — which run
+with no skips.
 
 ### 2.3 Intel — the RDFP Math Library and `readtest.in`
 
@@ -155,12 +159,21 @@ its own decimal support, and Bloomberg's BDE vendors it as the back end of its
 regression input, `TESTS/readtest.in` from `IntelRDFPMathLib20U4` (© Intel Corp.
 2007–2025, BSD-style license). Operands are **hex-BID** bit patterns, exceptions
 a **hex flag byte**, rounding an **integer code** (`0`–`4`). The file carries
-**126,437 lines** covering `bid32`/`bid64`/`bid128` across the full operation
-set; the decimal128 lines for the IEEE-required operations — together with the
-core transcendentals this library provides (`exp`, `exp10`, `log`, `log10`) —
-are retained, while Intel's further transcendental *extensions* (trigonometry,
-`erf`, `cbrt`, `pow`, …), none of which IEEE 754 requires, are consciously
-excluded, each with a recorded reason.
+about **127,000 lines** covering `bid32`/`bid64`/`bid128` across the full
+operation set. Of Intel's decimal128 operations, every one this library also
+provides is retained: arithmetic, fused multiply-add, square root, remainder,
+the quiet and signaling comparisons, total order, min/max, quantize and
+`sameQuantum`, rounding to integral, `logB`/`scaleB`, `nextUp`/`nextDown`,
+classification predicates, string parsing, conversions from and to 64-bit
+integers, and the transcendentals `exp`, `exp10`, `expm1`, `log`, `log10`,
+`log1p` and `pow`. Everything else is excluded, each with a recorded reason:
+Intel's further transcendental extensions (trigonometric and hyperbolic
+functions, `erf`, gamma, `cbrt`, `hypot`, `exp2`, `log2`, …), conversions to the
+binary formats and to the other decimal widths, and conversions to 8-, 16- and
+32-bit integers. That leaves **31,423 in-scope vectors**: 28,149 run, and 3,274
+are skipped. Almost all of the skips (3,222) are one family that is out of
+scope rather than in dispute — `lrint`/`lround` lines that Intel runs with a
+32-bit `long` result. The remaining 52 are genuine disagreements, listed in §5.
 
 ### 2.4 Cairo University — Sayed-Ahmed and Fahmy's decimal verification vectors
 
@@ -232,9 +245,15 @@ Four external corpora, however independent, still share a blind spot: they test
 what their authors thought to test. A further suite, **`native`**, is authored
 directly against the decimal128 API to cover what the external corpora do not —
 the NaN-*propagating* `min`/`max` variants, specific string `FormatStyle`s,
-hand-built NaN payloads, predicate queries (`isQNaN`, `isFinite`), and the
-raw-bits accessors. These **1,547 cases across 31 files** are held to a stricter
-standard than the corpus paths (see §6): they permit *no* skips.
+hand-built NaN payloads, predicate queries (`isQNaN`, `isFinite`), the
+raw-bits accessors, conversions from decimal64 in both encodings, the GDAS
+`up` and `05up` rounding directions, and the transcendentals the external
+corpora barely touch (`pown`, `rootn`, `compound`, and sweeps and stress sets
+for the logarithms and exponentials). Depending on the port, these come to
+**about 97,000 to 105,000 cases across 45 or 46 files**; a few
+transcendental files run only where a port implements that function natively.
+They are held to a stricter standard than the corpus paths: they permit *no*
+skips.
 
 ## 3. One canonical language
 
@@ -281,6 +300,22 @@ divergence is understood, documented, and reconciled by an explicit,
 narrowly-scoped rule — never by relaxing the comparison. The disagreements are,
 in fact, evidence *for* independence: identical corpora would not diverge.
 
+- **GDAS versus IEEE 754-2019 (`dectest`).** Cowlishaw's testcases encode the
+  General Decimal Arithmetic Specification, and on a few points GDAS and the 2019
+  standard differ. Where they do, this library follows IEEE 754-2019 and the
+  160 affected dectest vectors are skipped, each with its reason recorded. In
+  GDAS, `abs` and `minus` are arithmetic (`minus` is `0 − x`, which quiets a
+  signaling NaN); in 754-2019 they are sign-bit operations (20 vectors). The
+  Given a signaling NaN and a number, dectest's older min/max files expect a
+  quiet NaN, but the 754-2019 `minimumNumber`/`maximumNumber` operations return
+  the number and signal *invalid* (80). A
+  `remainder` that GDAS rejects as *Division_impossible* is exact under 754-2019
+  §5.3.1 (14). `scaleB` here takes an integer exponent, so dectest's non-integer
+  and out-of-range second operands do not apply (42). The rest are three
+  string-syntax cases and one `log10` operand with 35 digits: `decNumber`
+  takes the logarithm of the unrounded operand, but a decimal128 must round it
+  to exactly 1 on input, so its `log10` is 0.
+
 - **NaN propagation.** When an operation has two NaN inputs, which one
   propagates? The IBM/Cowlishaw corpora follow the General Decimal Arithmetic
   rule ("a signaling NaN is preferred, otherwise the first"); Intel's library
@@ -307,6 +342,16 @@ in fact, evidence *for* independence: identical corpora would not diverge.
   the small set of non-conforming legacy lines is filtered rather than
   weakening the flag comparison for everyone.
 
+- **Intel's remaining disagreements (`intel`).** Apart from the transcendental
+  flags below, 23 Intel vectors are skipped as disagreements, each with its
+  reason recorded. Four (one `fma`, three min/max) expect a canonical negative
+  quiet NaN that matches neither Intel's own NaN rule nor the GDAS one. Eleven
+  are malformed strings such as `1..` or `INFi`: Intel returns NaN without a
+  flag, while this library also signals *invalid*, as a failed conversion
+  should. Eight are `pow` cases: an exact result (`pow(−1, −3)`) flagged
+  inexact, an expected value with 20 digits instead of 34, a different exponent
+  for a zero result, and one line with a missing operand.
+
 - **Transcendental flags (`intel`).** Intel's `exp` and `exp10` are
   faithfully-rounded transcendental *extensions* — beyond the operations IEEE
   754-2019 requires of decimal — and their exception bookkeeping is
@@ -316,10 +361,10 @@ in fact, evidence *for* independence: identical corpora would not diverge.
   results that flush to ±0 or ±∞ are marked *inexact only*, dropping the
   underflow/overflow flag the standard requires alongside. On these ~29 vectors
   the *value* agrees and only Intel's flags are wrong, so they are line-skipped
-  rather than reconciled. Tellingly, the divergence is confined to `exp`/`exp10`:
+  rather than reconciled. The flag problems are confined to `exp`/`exp10`:
   `sqrt` — the one IEEE-*required*, correctly-rounded operation among these — and
-  Intel's own `log`/`log10` alike match this library bit-for-bit, with no skips
-  at all.
+  Intel's own `log`, `log10`, `expm1` and `log1p` all match this library
+  bit-for-bit, with no skips at all.
 
 - **Fused multiply-subtract and a NaN's sign (`cairo`).** decimal128 has no
   separate multiply-subtract entry point, so the harness composes Cairo's
@@ -389,9 +434,12 @@ it.
 ## 7. The result: nine million agreements, eight times over
 
 After decoding, filtering to decimal128, and applying the §5 handling, the
-runnable core corpus was about **52,800 vectors** before the Cairo corpus
-arrived; Cairo adds **8,945,188** more, for a core corpus of roughly **nine
-million**. The public-API replay (§6) then runs that corpus a second time. And
+runnable core corpus in each port is about **163,000 to 171,000 vectors**
+(depending on how many `native` files the port runs) from dectest, `fptest`,
+Intel and `native` together. Cairo adds **8,945,188** more, for a
+core corpus of about **9.1 million**. The public-API replay (§6) then runs that
+corpus a second time. Every port checks its run against a shared table of
+expected per-file counts, so a vector cannot silently drop out. And
 this is not one program's success:
 decimal128 is implemented **eight independent times** — in C, Swift, Java,
 Kotlin, Rust, Go, C#, and Zig — from a shared architecture but with genuinely
@@ -405,16 +453,17 @@ Stack the claims:
   verification research — plus a gap-filling suite of the project's own.
 - **Three incompatible encodings** — DPD, BID, and decimal strings — so an
   encode/decode error cannot masquerade as a correct result across sources.
-- **Two NaN-propagation philosophies, two exception-model eras**, each
-  reconciled explicitly rather than papered over.
+- **Two NaN-propagation philosophies, two exception-model eras, and two
+  specifications (GDAS and IEEE 754-2019)**, each reconciled explicitly rather
+  than papered over.
 - **The strictest comparison available** — full bitwise value equality plus
   exact exception flags.
-- **~9 million vectors**, agreeing **bit-for-bit**, across **eight independent
+- **~9.1 million vectors**, agreeing **bit-for-bit**, across **eight independent
   implementations**, reinforced by internal ladder-sibling identity and a
   full public-API replay.
 
 The size of that number needs one caveat. Almost all of it is the Cairo corpus,
-and Cairo covers six operations. The nine million figure measures how hard
+and Cairo covers six operations. The headline figure measures how hard
 those six operations have been pushed, not how many operations have been
 tested. Breadth still comes from the other corpora and from the explicit
 include/exclude coverage report described in §3.
@@ -468,8 +517,12 @@ Claims about correctness should be checkable by strangers. These are.
 
 - **November 2026.** Added the Cairo University decimal128 vectors (Sayed-Ahmed
   and Fahmy) as a fourth external authority (§2.4), with their handling in §3
-  and §5; the core corpus grows from about 52,800 vectors to about nine million.
-  The title changes from *Three Scripts, One Truth* to *Four Scripts, One Truth*,
+  and §5; the core corpus grows to about 9.1 million vectors. The other figures
+  are brought up to date with the current corpus: per-source counts and skips
+  (§2), the wider set of Intel operations now run, including `pow`, `expm1` and
+  `log1p` (§2.3), the GDAS `up` and `05up` rounding directions (§2.1), the larger
+  `native` suite (§2.5), and the GDAS-versus-2019 and other Intel disagreements
+  (§5). The title changes from *Three Scripts, One Truth* to *Four Scripts, One Truth*,
   and the hand-authored suite moves from §2.4 to §2.5. The previous version is
   preserved at commit
   [`2d96814`](https://github.com/migueldecimal128/decimal128-www/blob/2d96814aa22f72640be817dfa4a68766e4da3958/whitepaper-conformance-evidence.md).

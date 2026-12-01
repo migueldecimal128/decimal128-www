@@ -284,7 +284,7 @@ IEEE 754 asks that a program be able to say how its results are rounded. It does
 
 The alternative is to make the rounding direction an ordinary value and to put it where the operation is written. Bare arithmetic rounds under `roundTiesToEven` and touches nothing. Directed arithmetic is invoked on the direction: `Rounding.towardZero.add(a, b)`. Arithmetic that must also report exceptions is invoked on a context the caller owns: `ctx.add(a, b)`. Each line then means what it says, on any thread, in any order, under any scheduler.
 
-Decimal128 by Miguel ships this model in Swift, Kotlin, Java, Rust, Go, C#, Zig and Python, with the equivalent flattened form in C, and passes the decTest, FPgen and Intel libbid conformance suites with it. The rounding mode belongs to the code, not to the thread.
+Decimal128 by Miguel ships this model in Swift, Kotlin, Java, Rust, Go, C#, Zig and Python, with the equivalent flattened form in C, and passes the decTest, FPgen, Intel libbid and Cairo University conformance suites with it. The rounding mode belongs to the code, not to the thread.
 
 ## References
 

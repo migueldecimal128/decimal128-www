@@ -117,26 +117,28 @@
   category: "Correctness & Conformance"
   question: "Which test suites does it pass?"
   answer: >-
-    Three independent external corpora, from three engineering traditions:
+    Four independent external corpora, from four engineering traditions:
     IBM/Cowlishaw's General Decimal Arithmetic decTest, IBM's FPgen fptest
-    hardware-verification vectors, and Intel's libbid implementation
-    vectors — plus a fourth in-house "swept" corpus that covers cases the
-    first three do not. Below the operation level, each port also validates
+    hardware-verification vectors, Intel's libbid implementation vectors,
+    and Cairo University's decimal verification vectors (Sayed-Ahmed and
+    Fahmy) — plus an in-house corpus that covers cases the four do not. Below the operation level, each port also validates
     its primitive layer by whatever means fits that language best: some
     compare the low-level integer kernels against a big-integer oracle
     (Java uses java.math.BigInteger, Go uses math/big, C uses GMP, Kotlin
     and Swift use their own portable big-integer packages), while others
     prove the kernels algebraically against themselves (Rust reconstructs
     the dividend from the quotient and remainder; Zig checks against native
-    ultra-wide-integer arithmetic). See ConformanceEvidence.md.
+    ultra-wide-integer arithmetic). See the whitepaper "Four Scripts, One
+    Truth".
 
 - id: correctness-3
   category: "Correctness & Conformance"
   question: "How many test vectors are there?"
   answer: >-
-    Over fifty thousand vectors across the four corpora, and every one
-    reconciles to a single answer — bit for bit — in each independent
-    language implementation. (See ConformanceEvidence.md and Rosetta.md.)
+    About 9.1 million vectors across the five corpora — almost 8.9 million
+    of them from Cairo University — and every one reconciles to a single
+    answer, bit for bit, in each independent language implementation. (See
+    the whitepaper "Four Scripts, One Truth" and Rosetta.md.)
 
 - id: correctness-4
   category: "Correctness & Conformance"
@@ -144,7 +146,7 @@
   answer: >-
     A cross-port conformance harness (Rosetta) replays the same corpus
     through every implementation and requires each to produce the identical
-    result bits. The three external suites are authored independently by
+    result bits. The four external suites are authored independently by
     parties who never coordinated, so their agreement — like independent
     scripts on the Rosetta Stone — is what makes the correctness claim
     credible. See Rosetta.md.
