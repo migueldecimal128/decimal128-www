@@ -1,9 +1,9 @@
 ---
 layout: default
 permalink: /whitepapers/round-unnecessary.html
-title: "RoundUnnecessary: Enforcing Exactness in Decimal Floating-Point Arithmetic — Decimal128"
-description: "RoundUnnecessary is a proposed rounding direction under which a decimal operation traps instead of returning an inexact result, letting developers enforce exactness without floating-point status flags. This paper argues for its recognition in IEEE 754."
-heading: "RoundUnnecessary (Enforcing Exactness in Decimal Floating-Point Arithmetic)"
+title: "RoundUnnecessary: Selective Exactness Without Status Flags — Decimal128"
+description: "RoundUnnecessary is a proposed rounding direction under which a decimal operation traps instead of returning an inexact result, letting developers require exactness operation by operation without floating-point status flags. This paper argues for its recognition in IEEE 754."
+heading: "RoundUnnecessary (Selective Exactness Without Status Flags)"
 ---
 
 <div class="whitepaper" markdown="1">
@@ -12,7 +12,9 @@ heading: "RoundUnnecessary (Enforcing Exactness in Decimal Floating-Point Arithm
 
 **Abstract.** IEEE 754-2019 defines five rounding directions for decimal floating-point arithmetic. Each specifies how an exact mathematical result is mapped onto a representable value when rounding is necessary, but none lets a program require, through its choice of rounding direction, that a result be exact.
 
-IEEE 754 does provide an Inexact exception and an associated status flag. However, most modern programming languages offer no convenient or portable access to floating-point status flags, and a model built on mutable exception state is poorly aligned with modern processor architectures and concurrent programming models.
+`RoundUnnecessary` lets a program select, operation by operation, where rounding is forbidden: under it, an operation either returns an exact result or traps.
+
+IEEE 754 does provide an Inexact exception and an associated status flag. However, most modern programming languages offer no convenient or portable access to floating-point status flags, and a model built on sticky, mutable exception state is poorly aligned with modern processor architectures and concurrent programming models.
 
 This paper proposes an additional rounding direction, `RoundUnnecessary`, at the programming-language level, under which an arithmetic operation traps when it would otherwise signal the IEEE 754 Inexact exception. The concept is established in Java through `RoundingMode.UNNECESSARY`, and related trap-on-inexact facilities exist in the General Decimal Arithmetic Specification and its implementations. Extending it to IEEE 754 decimal floating-point arithmetic would give developers a consistent, efficient, and portable means of enforcing exactness for the large classes of computations in which they can establish that rounding should never be necessary.
 
@@ -63,7 +65,7 @@ When IEEE 754-1985 was developed, the status-flag model was a reasonable archite
 
 ## 3. Floating-Point Status Flags in Modern Programming Languages
 
-Many processor architectures maintain hardware status registers containing flags corresponding to the IEEE 754 exceptions for binary floating-point arithmetic. Updating such implicit architectural state as a side effect of arithmetic is itself at odds with modern processor design: superscalar, out-of-order, and speculative execution across multiple execution units must track dependencies and manage state that would otherwise be unnecessary.
+Many processor architectures maintain hardware status registers containing flags corresponding to the IEEE 754 exceptions, for binary floating-point arithmetic and, on processors with decimal hardware, for decimal arithmetic as well. Sticky flags, which accumulate across operations, sit poorly with modern processor design: superscalar, out-of-order, and speculative execution across multiple execution units must track dependencies on them and manage state that the computation itself does not need. A per-instruction indicator that reports only on the most recent operation is a different matter; Section 9.6 shows how a hardware implementation of `RoundUnnecessary` can use one.
 
 Nor does the existence of status registers imply that programming languages provide practical access to them. Most modern languages abstract floating-point operations from the underlying processor, and access to status flags is unavailable, implementation-dependent, or confined to platform-specific interfaces. C is the principal exception: `<fenv.h>` provides portable functions for testing and clearing exception flags, and C23 extends the floating-point environment to decimal floating-point types. In practice, however, reliable use of these functions depends on the `FENV_ACCESS` pragma, which major compilers have historically supported incompletely or not at all, so that optimization may reorder or eliminate the flag accesses on which the application depends.
 
@@ -188,7 +190,7 @@ The two are therefore compatible: an operation performed under `RoundUnnecessary
 
 *Coherence of intent.* Whether an operation may round, and how, is a single decision. Under clause 8, the developer selects a rounding direction that authorizes rounding and separately establishes a handler that forbids it. `RoundUnnecessary` states the requirement once, as the rounding direction.
 
-*Implementation.* In a software implementation, immediate alternate exception handling requires a mechanism for locating and transferring control to the handler in effect for the current block. `RoundUnnecessary` requires only an additional case in the rounding machinery (Section 9.2).
+*Implementation.* In a software implementation, immediate alternate exception handling requires a mechanism for locating and transferring control to the handler in effect for the current block. `RoundUnnecessary` requires only an additional case in the rounding machinery (Section 9.2). Hardware offers an immediate form of its own: the Power ISA lets a program enable an exception for Inexact in the floating-point status and control register and select a processor mode in which an enabled exception invokes a system handler [12, Book I, 4.4]. That trap, however, applies to binary as well as decimal operations, and the mode belongs to the thread and the operating system, so it cannot be scoped to a single operation as `RoundUnnecessary` is.
 
 ## 7. Applicability Across Computational Operations
 
@@ -299,7 +301,7 @@ case RoundUnnecessary:
     increment = false
 ```
 
-If the result is exact, no rounding increment is necessary; if it is inexact, the trap mechanism is invoked. The operation need not return an additional status value, expose a floating-point status register, or maintain auxiliary exception state.
+If the result is exact, no rounding increment is necessary; if it is inexact, the trap mechanism is invoked. The operation need not return an additional status value, expose a floating-point status register, or maintain auxiliary exception state. The exactness requirement is visible to the application through the rounding direction alone; a hardware implementation may still consult a per-instruction indicator internally (Section 9.6).
 
 The function `trapInexact()` is deliberately programming-language-independent; its implementation is determined by the mechanisms available in the language. It must not return normally to the rounding machinery.
 
@@ -326,7 +328,28 @@ In a properly designed decimal implementation, the rounding direction need only 
 
 Consequently, introducing `RoundUnnecessary`, including support for installable trap handlers, imposes no additional overhead on an exact-result fast path that bypasses rounding-direction dispatch. The trap path can be a cold path, taken only when `RoundUnnecessary` is selected and the operation would otherwise signal Inexact. No additional floating-point representation or status flag is required.
 
+On processors that implement decimal arithmetic in hardware the argument differs. The hardware does not divert exact results past a rounding-direction dispatch; it reports inexactness only after the instruction has completed. An implementation must therefore examine that report, or compare the result with the operand, after every operation performed under `RoundUnnecessary`, whether exact or not. Operations under the other rounding directions remain unaffected.
+
 The broader design and performance implications of rounding-direction-independent fast paths will be addressed in a separate whitepaper.
+
+### 9.6 Hardware decimal floating point
+
+On a processor that implements decimal floating-point arithmetic in hardware, `RoundUnnecessary` cannot be a hardware rounding direction, and need not be. The Power ISA, implemented by the POWER processors, illustrates both points [12].
+
+*No room for a hardware direction.* The Power ISA selects the decimal rounding direction with a 3-bit field, and all eight of its encodings are assigned: the five IEEE 754 directions, round away from zero, round to nearest with ties toward zero, and round to prepare for shorter precision, the hardware form of `Round05Up` [12, Book I, Figure 76]. A hardware `RoundUnnecessary` would require a wider field. Defining it at the programming-language level (Section 1) avoids this.
+
+*A per-instruction indicator.* The Power ISA's Fraction Inexact bit is set when "the last Arithmetic or Rounding and Conversion instruction either produced an inexact result during rounding or caused a disabled Overflow Exception", and "this bit is not sticky" [12, Book I, 4.2.2]. It is cleared when a disabled Invalid Operation or Zero Divide exception occurs [12, Book I, 5.5.10.1–5.5.10.2]. These are exactly the conditions under which Sections 4 and 11 require a trap, and under which they do not. Because the indicator describes only the most recent instruction, the objection of Section 3.1 to accumulated state does not apply to it.
+
+An implementation can therefore realize `RoundUnnecessary` in either of two ways:
+
+- For arithmetic, perform the operation in any rounding direction and examine the indicator immediately afterwards. The rounding direction does not matter: an exact result is the same in every direction, and an inexact one is never returned.
+- For quantization, rounding to an integral value, and conversion to a narrower format, compare the result with the operand. Apart from an invalid operation, these operations change the value only when they are inexact, so a comparison detects inexactness without reading any status. The NaN that an invalid operation returns compares unordered, and does not trap (Section 11.4).
+
+One instruction needs care. The Power ISA's round-to-integral instruction "without inexact" does not recognize an inexact exception condition [12, Book I, 5.5.10.5], and it sets the indicator to zero. An implementation of roundToIntegralExact under `RoundUnnecessary` must use the "with inexact" form, or the comparison.
+
+The cost of the check is paid by every operation performed under `RoundUnnecessary`, exact or not (Section 9.5). The other rounding directions do not pay it.
+
+z/Architecture, the other processor family with decimal hardware named in Section 3, is expected to allow the same approach. Its specifics are not examined here.
 
 ## 10. Programming-Language Trap Mechanisms
 
@@ -397,7 +420,7 @@ Although `Round05Up` and `RoundUnnecessary` address different requirements, both
 | Inexact numerical result permitted | Yes | No |
 | Separate status flag required by application | No | No |
 | Additional numerical representation required | No | No |
-| Implementable within rounding machinery | Yes | Yes |
+| Implementable within rounding machinery | Yes | Yes (in hardware, by a per-instruction inexact indicator; Section 9.6) |
 | Included in IEEE 754-2019 | No | No |
 | Established precedent | GDAS and IBM hardware | Java; GDAS trap-enablers |
 
@@ -416,6 +439,7 @@ A future revision of IEEE 754 should consider recognizing `RoundUnnecessary` as 
 - Internal computational steps do not independently trigger traps when the final mathematical result is exact.
 - Programming languages may implement traps using their native exception, panic, or termination mechanisms.
 - Applications need not maintain or examine floating-point status flags to enforce exactness.
+- No new hardware rounding-direction encoding is required: implementations with hardware decimal arithmetic can realize `RoundUnnecessary` with an existing per-instruction inexact indicator, or by comparing results with operands (Section 9.6).
 
 The precise trap mechanism should remain compatible with the programming-language execution environment. Extension to Invalid Operation and Division by Zero is not part of this recommendation (Section 11.7).
 
@@ -458,5 +482,7 @@ https://docs.python.org/3/library/decimal.html
 
 [11] Miguel. *Rounding as a Receiver: Explicit Rounding Control for Decimal Arithmetic in Concurrent Programs*. Decimal128 whitepaper.
 https://migueldecimal128.github.io/decimal128-www/whitepapers/rounding-receiver.html
+
+[12] IBM. *Power ISA*, Version 2.07 B. April 9, 2015. Cited: Book I, 4.2.2 (Floating-Point Status and Control Register), 4.4 (floating-point exceptions and the FE0 and FE1 modes), 5.5.10 (DFP exceptions), Figure 76 (DFP rounding-mode control).
 
 </div>
