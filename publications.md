@@ -29,6 +29,7 @@ These whitepapers are written by Miguel and cover the technical foundation of de
 - [Rounding as a Receiver (Explicit Rounding Control for Decimal Arithmetic in Concurrent Programs)](whitepapers/rounding-receiver.html)
 - [Round05Up (The Missing Rounding Direction in IEEE 754 Decimal Floating-Point Arithmetic)](whitepapers/round05up.html)
 - [RoundUnnecessary (Selective Exactness Without Status Flags)](whitepapers/round-unnecessary.html)
+- [Points of Departure (A Co-Author's Supplement to the Go Decimal Proposal)](whitepapers/points-of-departure.html) — working draft
 
 </div>
 
