@@ -30,6 +30,7 @@ These whitepapers are written by Miguel and cover the technical foundation of de
 - [Round05Up (The Missing Rounding Direction in IEEE 754 Decimal Floating-Point Arithmetic)](whitepapers/round05up.html)
 - [RoundUnnecessary (Selective Exactness Without Status Flags)](whitepapers/round-unnecessary.html)
 - [Points of Departure (A Co-Author's Supplement to the Go Decimal Proposal)](whitepapers/points-of-departure.html) — working draft
+- [decimal128-c-libbid in MongoDB (Preliminary Server Benchmarks)](whitepapers/mongodb-preliminary.html) — preliminary
 
 </div>
 
