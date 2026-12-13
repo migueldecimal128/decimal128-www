@@ -8,11 +8,11 @@ heading: "decimal128-c-libbid in MongoDB (Preliminary Server Benchmarks)"
 
 <div class="whitepaper" markdown="1">
 
-*Preliminary results. Columns marked — have not been measured yet.*
+*Preliminary results. A cell marked — was not measured.*
 
 <div class="whitepaper-abstract" markdown="1">
 
-**Abstract.** MongoDB stores and computes `Decimal128` values with Intel's decimal floating-point library (libbid). decimal128-c-libbid is a drop-in replacement for libbid: the same functions, signatures and results. Linked into an unmodified MongoDB server, it runs 20 decimal queries over 1,000,000 documents up to 67% faster than libbid on Apple arm64 and up to 63% faster on Intel amd64, with identical query results. One query, `$sin`, is much slower. Two further experiments change MongoDB itself: a per-thread cache for the 16-byte heap blocks that hold decimal results in the query engine, which saves up to a further 22% on arithmetic queries, and a one-pass decimal-to-text formatter, which saves 6% on a text-conversion query on arm64 and is within noise on amd64.
+**Abstract.** MongoDB stores and computes `Decimal128` values with Intel's decimal floating-point library (libbid). decimal128-c-libbid is a drop-in replacement for libbid: the same functions, signatures and results. Linked into an unmodified MongoDB server, it runs 20 decimal queries over 1,000,000 documents up to 67% faster than libbid on Apple arm64 and up to 63% faster on Intel amd64, with identical query results. One query, `$sin`, is much slower. Two further experiments change MongoDB itself: a per-thread cache for the 16-byte heap blocks that hold decimal results in the query engine, which saves up to a further 22% on arithmetic queries, and a one-pass decimal-to-text formatter, which saves 5% on a text-conversion query on arm64 and is within noise on amd64.
 
 </div>
 
@@ -40,28 +40,28 @@ Times are milliseconds: for each server, the median of 7 repetitions of a query,
 
 | Query | Intel libbid (MongoDB today) | Ours | Ours + malloc cache | Ours + toString | Ours + cache + toString |
 |---|---|---|---|---|---|
-| sum | 113.2 | 104.7 (−8%) | 94.3 (−17%) | 104.4 (−9%) | — |
-| avg by group | 151.0 | 137.9 (−9%) | 129.7 (−14%) | 138.6 (−8%) | — |
-| mul_add | 286.3 | 241.7 (−16%) | 212.2 (−26%) | 247.8 (−13%) | — |
-| invoice chain | 497.4 | 396.1 (−20%) | 344.2 (−31%) | 399.2 (−20%) | — |
-| divide | 254.5 | 194.1 (−24%) | 177.7 (−30%) | 194.5 (−24%) | — |
-| $round | 296.9 | 258.5 (−13%) | 227.4 (−23%) | 259.4 (−12%) | — |
-| trunc + mod | 482.2 | 406.5 (−16%) | 359.8 (−25%) | 408.5 (−15%) | — |
-| compare filter | 196.1 | 170.4 (−13%) | 158.2 (−19%) | 170.4 (−12%) | — |
-| $sqrt | 289.2 | 232.4 (−20%) | 213.6 (−26%) | 233.1 (−20%) | — |
-| $ln | 432.9 | 298.8 (−31%) | 275.8 (−36%) | 298.4 (−31%) | — |
-| $log10 | 447.8 | 306.4 (−32%) | 283.5 (−37%) | 306.9 (−32%) | — |
-| $exp | 468.0 | 293.2 (−37%) | 260.2 (−44%) | 294.1 (−37%) | — |
-| $pow | 789.3 | 262.4 (−67%) | 229.6 (−71%) | 259.1 (−67%) | — |
-| compound interest | 1000.8 | 420.7 (−58%) | 368.4 (−63%) | 417.7 (−58%) | — |
-| $sin | 378.5 | 10642.0 (+2712%) | 10595.6 (+2699%) | 10828.8 (+2750%) | — |
-| sort top 10 | 214.3 | 212.7 (−1%) | 213.6 (0%) | 213.6 (−1%) | — |
-| $toString | 644.9 | 602.4 (−7%) | 603.2 (−6%) | 574.3 (−11%) | — |
-| $toDouble | 506.3 | 433.6 (−14%) | 432.1 (−15%) | 433.3 (−15%) | — |
-| index build | 678.2 | 688.9 (+2%) | 668.7 (−1%) | 695.4 (+1%) | — |
-| index range | 344.9 | 346.0 (0%) | 341.8 (−1%) | 347.4 (0%) | — |
-| control: double sum | 90.9 | 91.4 (+1%) | 90.7 (0%) | 91.7 (0%) | — |
-| control: double mul_add | 205.3 | 205.0 (0%) | 204.1 (−1%) | 204.0 (0%) | — |
+| sum | 113.7 | 105.7 (−7%) | 93.8 (−17%) | 104.8 (−8%) | 93.0 (−18%) |
+| avg by group | 148.8 | 138.3 (−7%) | 128.2 (−14%) | 137.8 (−7%) | 128.4 (−14%) |
+| mul_add | 283.0 | 241.1 (−15%) | 210.2 (−26%) | 241.3 (−15%) | 211.2 (−25%) |
+| invoice chain | 483.6 | 391.7 (−19%) | 329.7 (−32%) | 387.8 (−20%) | 338.7 (−30%) |
+| divide | 247.8 | 193.4 (−22%) | 177.0 (−29%) | 193.6 (−22%) | 176.5 (−29%) |
+| $round | 294.3 | 257.6 (−12%) | 227.4 (−23%) | 257.9 (−12%) | 226.7 (−23%) |
+| trunc + mod | 469.5 | 404.7 (−14%) | 354.9 (−24%) | 401.6 (−14%) | 359.1 (−24%) |
+| compare filter | 192.9 | 170.5 (−12%) | 158.4 (−18%) | 169.6 (−12%) | 159.1 (−18%) |
+| $sqrt | 286.3 | 229.4 (−20%) | 211.4 (−26%) | 230.2 (−20%) | 211.9 (−26%) |
+| $ln | 432.0 | 293.6 (−32%) | 270.8 (−37%) | 292.3 (−32%) | 275.0 (−36%) |
+| $log10 | 446.0 | 300.1 (−33%) | 278.5 (−38%) | 299.3 (−33%) | 282.4 (−37%) |
+| $exp | 467.0 | 288.1 (−38%) | 255.1 (−45%) | 285.5 (−39%) | 260.3 (−44%) |
+| $pow | 785.1 | 261.8 (−67%) | 229.1 (−71%) | 261.7 (−67%) | 229.2 (−71%) |
+| compound interest | 990.5 | 420.5 (−58%) | 365.6 (−63%) | 417.2 (−58%) | 366.9 (−63%) |
+| $sin | 372.5 | 10542.8 (+2731%) | 10547.1 (+2732%) | 10625.8 (+2753%) | 10468.3 (+2711%) |
+| sort top 10 | 218.0 | 214.5 (−2%) | 212.7 (−2%) | 211.6 (−3%) | 212.7 (−2%) |
+| $toString | 640.4 | 601.6 (−6%) | 603.6 (−6%) | 570.0 (−11%) | 571.4 (−11%) |
+| $toDouble | 505.8 | 434.0 (−14%) | 431.6 (−15%) | 432.9 (−14%) | 433.1 (−14%) |
+| index build | 661.4 | 663.9 (0%) | 650.8 (−2%) | 661.9 (0%) | 652.7 (−1%) |
+| index range | 336.5 | 339.0 (+1%) | 338.9 (+1%) | 340.2 (+1%) | 338.5 (+1%) |
+| control: double sum | 92.2 | 91.1 (−1%) | 91.1 (−1%) | 92.0 (0%) | 90.2 (−2%) |
+| control: double mul_add | 201.8 | 203.6 (+1%) | 201.4 (0%) | 201.6 (0%) | 203.8 (+1%) |
 
 ### amd64: Intel Core i7-8650U, Linux (tcmalloc)
 
@@ -93,7 +93,7 @@ Times are milliseconds: for each server, the median of 7 repetitions of a query,
 ### Reading the tables
 
 - The two control queries use doubles and no decimal code. Their spread shows the measurement noise: about ±1% on arm64 and up to ±7% on amd64, where code placement from relinking moves timings by several percent.
-- On arm64 the **Ours + toString** column comes from a separate session and is compared with that session's own Intel libbid runs.
+- amd64 has no **Ours + toString** server; its effect there is the difference between the **Ours + malloc cache** and **Ours + cache + toString** columns.
 - `$sin` is the one query where decimal128-c-libbid is much slower than Intel libbid, about 28 times.
 - The sort, index and conversion queries spend most of their time outside decimal arithmetic, so a faster library moves them little.
 
