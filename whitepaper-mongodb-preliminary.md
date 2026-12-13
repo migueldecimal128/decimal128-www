@@ -97,6 +97,26 @@ Times are milliseconds: for each server, the median of 7 repetitions of a query,
 - `$sin` is the one query where decimal128-c-libbid is much slower than Intel libbid, about 28 times.
 - The sort, index and conversion queries spend most of their time outside decimal arithmetic, so a faster library moves them little.
 
+### Decimal against double
+
+The two control queries have the same shape as two decimal queries and read the same documents, using the double fields `x` and `y` instead of the decimal fields `a` and `b`. Comparing them shows what decimal arithmetic adds to a query, over and above scanning, reading BSON and running the query engine. Times are from the tables above; the percentage is the overhead over the double query.
+
+**sum**
+
+| | Double | Intel libbid | Ours | Ours + malloc cache |
+|---|---|---|---|---|
+| arm64 | 92.2 | 113.7 (+23%) | 105.7 (+15%) | 93.8 (+2%) |
+| amd64 | 258.0 | 295.0 (+14%) | 294.5 (+14%) | 265.0 (+3%) |
+
+**mul_add** (a·b + a)
+
+| | Double | Intel libbid | Ours | Ours + malloc cache |
+|---|---|---|---|---|
+| arm64 | 201.8 | 283.0 (+40%) | 241.1 (+19%) | 210.2 (+4%) |
+| amd64 | 433.7 | 599.8 (+38%) | 557.6 (+29%) | 465.9 (+7%) |
+
+With Intel libbid, decimal arithmetic adds 14–40% to these queries; with decimal128-c-libbid, 14–29%. With the malloc cache as well, it adds 2–7%, roughly what a million decimal additions or multiplications should cost at a few nanoseconds each. Once the per-result allocation is gone, these decimal queries run within a few percent of their double counterparts, and the rest of the query, not the decimal arithmetic, sets their speed.
+
 ## 3. The queries
 
 The collection has 1,000,000 documents. Each holds three `Decimal128` fields, a group key and two doubles, generated from a fixed random seed:
