@@ -31,6 +31,7 @@ These whitepapers are written by Miguel and cover the technical foundation of de
 - [RoundUnnecessary (Selective Exactness Without Status Flags)](whitepapers/round-unnecessary.html)
 - [Points of Departure (A Co-Author's Supplement to the Go Decimal Proposal)](whitepapers/points-of-departure.html) — working draft
 - [decimal128-c-libbid in MongoDB (Preliminary Server Benchmarks)](whitepapers/mongodb-preliminary.html) — preliminary
+- [Application Benchmarks (December 2026)](whitepapers/app-benchmarks-2026-12.html)
 
 </div>
 

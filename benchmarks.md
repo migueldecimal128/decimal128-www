@@ -14,10 +14,13 @@ financial-mix (P-fin) headline followed by the per-operation band tables (add,
 subtract, multiply, divide, FMA), d128 vs the alternatives available to it, with
 explicit ratios.
 
-Two cross-cutting views complement the per-language pages:
+Three cross-cutting views complement the per-language pages:
 
 - **[Port-Comparison Benchmark Results](benchmark/port-compare.html)** — each
   port's own d128 band shape on identical operands (all ports, no alternatives).
+- **[Application Benchmarks (December 2026)](whitepapers/app-benchmarks-2026-12.html)** —
+  seven decimal applications on Apple M3 Pro and Intel i7-8650U, d128 against
+  libbid, decNumber and Go's built-in decimal128.
 - **[Benchmark Key](benchmark/key.html)** — the shared legend: category codes,
   magnitude profiles, timing modes, and method.
 
