@@ -12,7 +12,7 @@ heading: "Application Benchmarks (December 2026)"
 
 <div class="whitepaper-abstract" markdown="1">
 
-**Abstract.** Seven applications that compute with decimal numbers (banking, currency conversion, mortgage amortization, stock risk, tax returns, taxi fares and the Telco billing benchmark) were run with every decimal implementation available to them, on two machines: an Apple M3 Pro (arm64) and an Intel Core i7-8650U (x86_64). Every implementation's output was checked against a golden transcript. In C, decimal128-c is faster than Intel's libbid on every application on every machine, by a geometric mean of 3.31× on the M3 Pro and 2.71× on the i7-8650U, and faster than decNumber by 5.15× and 4.37×. decimal128-c-libbid, a drop-in replacement for libbid, sits between the two: decimal128-c is 1.47× and 1.26× faster. In Go, the experimental built-in decimal128 type (math/decimal) is faster than decimal128-go on both workloads that have it.
+**Abstract.** Seven applications that compute with decimal numbers (banking, currency conversion, mortgage amortization, stock risk, tax returns, taxi fares and the Telco billing benchmark) were run with every decimal implementation available to them, on two machines: an Apple M3 Pro (arm64) and an Intel Core i7-8650U (x86_64). Every implementation's output was checked against a golden transcript. In C, decimal128-c is faster than Intel's libbid on every application on every machine, by a geometric mean of 3.31× on the M3 Pro and 2.71× on the i7-8650U, and faster than decNumber by 5.15× and 4.37×. decimal128-c-libbid, a drop-in replacement for libbid, sits between the two: decimal128-c is 1.47× and 1.26× faster. decimal128-c-bid, which runs decimal128-c's algorithms on values stored in libbid's BID128 encoding, is 1.10× and 1.09× slower than decimal128-c. In Go, the experimental built-in decimal128 type (math/decimal) is faster than decimal128-go on both workloads that have it.
 
 </div>
 
@@ -46,6 +46,7 @@ heading: "Application Benchmarks (December 2026)"
 | **decimal128-c** | Miguel's decimal128 library in C | 7ef7bf2 |
 | **decimal128-c-synth** | decimal128-c built without the compiler's 128-bit integer type, with 128-bit products made from 64-bit halves | 7ef7bf2 |
 | **decimal128-c-libbid** | Intel libbid's API and results, with Miguel's algorithms | 1fbd4d1 |
+| **decimal128-c-bid** | decimal128-c's API and algorithms with values stored in IEEE 754 BID128 encoding instead of decimal128-c's unpacked format (§2.1) | d1dc7e1 |
 | **decimal128-go**, **-csharp**, **-java**, **-kotlin**, **-swift**, **-zig** | the same library ported to each language | Go 33250f5, C# ca3a6bb, Java 55c1a3b, Kotlin 946b823, Swift c01f204, Zig 8169894 |
 | **libbid** | Intel Decimal Floating-Point Math Library | 2.0 Update 4 |
 | **decnumber** | IBM decNumber, decQuad module | 3.68 |
@@ -95,6 +96,27 @@ Time relative to decimal128-c on the same machine (above 1× means decimal128-c 
 † libbid is faithfully rounded on risk_management but not correctly rounded: it is 1 ULP high on the 5 hardest-tie predictions, so 15 of 20 outputs are correct and it fails the check. Its time is shown for comparison.
 
 On the i7-8650U, decimal128-c-libbid ties decimal128-c on risk_management (1.00×) and comes close on tax nc (1.03×) and tax fed (1.08×).
+
+### 2.1 decimal128-c-bid
+
+decimal128-c-bid is decimal128-c with its values stored in the IEEE 754 BID128 encoding, the binary-integer-significand encoding Intel's libbid uses, instead of decimal128-c's own unpacked format. The API and the algorithms are the same, so this measures the cost of the storage format alone.
+
+These figures come from separate runs that alternated the two, decimal128-c then decimal128-c-bid, twice, each from source with the same application code. Each figure is the median of the two rounds' fastest samples, and both rounds agree to within 3% on every row. Ratios above 1× mean decimal128-c is faster.
+
+| App | M3 Pro decimal128-c | M3 Pro decimal128-c-bid | ratio | i7-8650U decimal128-c | i7-8650U decimal128-c-bid | ratio |
+|---|--:|--:|--:|--:|--:|--:|
+| banking | 543.7 | 558.8 | 1.03× | 1,070.2 | 1,129.0 | 1.05× |
+| euro_conversion | 271.1 | 285.3 | 1.05× | 1,201.7 | 1,232.9 | 1.03× |
+| mortgagemath | 9,335.8 | 10,164.4 | 1.09× | 18,144.0 | 21,131.4 | 1.16× |
+| risk_management | 3,913.5 | 4,633.3 | 1.18× | 13,243.7 | 14,759.2 | 1.11× |
+| tax ca | 373.7 | 374.5 | 1.00× | 904.9 | 972.8 | 1.08× |
+| tax fed | 1,773.8 | 1,819.1 | 1.03× | 6,269.6 | 6,741.5 | 1.08× |
+| tax nc | 490.9 | 630.7 | 1.28× | 1,745.4 | 1,860.1 | 1.07× |
+| taxi_trips | 68.8 | 81.9 | 1.19× | 188.4 | 214.7 | 1.14× |
+| telco | 16.7 | 18.1 | 1.08× | 46.1 | 51.1 | 1.11× |
+| **geomean** | | | **1.10×** | | | **1.09×** |
+
+The decimal128-c figures here differ slightly from the ones above, which come from another run.
 
 ## 3. Go: decimal128-go against math/decimal
 
