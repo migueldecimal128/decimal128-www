@@ -2,7 +2,7 @@
 layout: default
 permalink: /whitepapers/app-benchmarks-2026-12.html
 title: "Application Benchmarks, December 2026 — Decimal128"
-description: "Seven decimal applications timed on Apple M3 Pro and Intel i7-8650U: d128 against Intel libbid, decimal128-c-libbid, decNumber and Go's built-in decimal128."
+description: "Seven decimal applications timed on Apple M3 Pro and Intel i7-8650U: decimal128-c and decimal128-go against Intel libbid, decimal128-c-libbid, decNumber and Go's built-in decimal128."
 heading: "Application Benchmarks (December 2026)"
 ---
 
@@ -12,7 +12,7 @@ heading: "Application Benchmarks (December 2026)"
 
 <div class="whitepaper-abstract" markdown="1">
 
-**Abstract.** Seven applications that compute with decimal numbers (banking, currency conversion, mortgage amortization, stock risk, tax returns, taxi fares and the Telco billing benchmark) were run with every decimal implementation available to them, on two machines: an Apple M3 Pro (arm64) and an Intel Core i7-8650U (x86_64). Every implementation's output was checked against a golden transcript. In C, d128 is faster than Intel's libbid on every application on every machine, by a geometric mean of 3.31× on the M3 Pro and 2.71× on the i7-8650U, and faster than decNumber by 5.15× and 4.37×. decimal128-c-libbid, a drop-in replacement for libbid, sits between the two: d128 is 1.47× and 1.26× faster. In Go, the experimental built-in decimal128 type (math/decimal) is faster than the d128 Go port on both workloads that have it.
+**Abstract.** Seven applications that compute with decimal numbers (banking, currency conversion, mortgage amortization, stock risk, tax returns, taxi fares and the Telco billing benchmark) were run with every decimal implementation available to them, on two machines: an Apple M3 Pro (arm64) and an Intel Core i7-8650U (x86_64). Every implementation's output was checked against a golden transcript. In C, decimal128-c is faster than Intel's libbid on every application on every machine, by a geometric mean of 3.31× on the M3 Pro and 2.71× on the i7-8650U, and faster than decNumber by 5.15× and 4.37×. decimal128-c-libbid, a drop-in replacement for libbid, sits between the two: decimal128-c is 1.47× and 1.26× faster. In Go, the experimental built-in decimal128 type (math/decimal) is faster than decimal128-go on both workloads that have it.
 
 </div>
 
@@ -57,13 +57,13 @@ The figure reported is **compute**: nanoseconds per record for the application's
 
 tax_preparation computes one return per form, so its compute figures come from short samples and are the least stable in the report.
 
-## 2. C: d128 against the other C implementations
+## 2. C: decimal128-c against the other C implementations
 
-Time relative to C d128 on the same machine (above 1× means d128 is faster).
+Time relative to decimal128-c on the same machine (above 1× means decimal128-c is faster).
 
 #### Apple M3 Pro
 
-| App | d128 ns/rec | c-libbid | libbid | decnumber |
+| App | decimal128-c ns/rec | decimal128-c-libbid | libbid | decnumber |
 |---|--:|--:|--:|--:|
 | banking | 582.3 | 1.14× | 1.84× | 2.62× |
 | euro_conversion | 272.0 | 2.13× | 2.90× | 2.48× |
@@ -78,7 +78,7 @@ Time relative to C d128 on the same machine (above 1× means d128 is faster).
 
 #### Intel i7-8650U
 
-| App | d128 ns/rec | c-libbid | libbid | decnumber |
+| App | decimal128-c ns/rec | decimal128-c-libbid | libbid | decnumber |
 |---|--:|--:|--:|--:|
 | banking | 1,066.4 | 1.16× | 2.17× | 3.86× |
 | euro_conversion | 1,203.2 | 1.44× | 2.01× | 1.89× |
@@ -93,13 +93,13 @@ Time relative to C d128 on the same machine (above 1× means d128 is faster).
 
 † libbid is faithfully rounded on risk_management but not correctly rounded: it is 1 ULP high on the 5 hardest-tie predictions, so 15 of 20 outputs are correct and it fails the check. Its time is shown for comparison.
 
-On the i7-8650U, c-libbid ties d128 on risk_management (1.00×) and comes close on tax nc (1.03×) and tax fed (1.08×).
+On the i7-8650U, decimal128-c-libbid ties decimal128-c on risk_management (1.00×) and comes close on tax nc (1.03×) and tax fed (1.08×).
 
-## 3. Go: the d128 port against math/decimal
+## 3. Go: decimal128-go against math/decimal
 
-Go's built-in decimal128 is in two of the applications. Time in ns per record; the ratio is math/decimal ÷ Go d128, so **below 1× means math/decimal is faster**. The two Go arms are built by different Go toolchains (§1.2 and §1.3).
+Go's built-in decimal128 is in two of the applications. Time in ns per record; the ratio is math/decimal ÷ decimal128-go, so **below 1× means math/decimal is faster**. The two Go arms are built by different Go toolchains (§1.2 and §1.3).
 
-| App | Apple M3 Pro Go d128 | Apple M3 Pro math/decimal | ratio | Intel i7-8650U Go d128 | Intel i7-8650U math/decimal | ratio |
+| App | Apple M3 Pro decimal128-go | Apple M3 Pro math/decimal | ratio | Intel i7-8650U decimal128-go | Intel i7-8650U math/decimal | ratio |
 |---|--:|--:|--:|--:|--:|--:|
 | mortgagemath | 11,287.1 | 8,412.4 | 0.75× | 21,423.7 | 15,656.5 | 0.73× |
 | taxi_trips | 122.6 | 80.6 | 0.66× | 305.9 | 219.0 | 0.72× |
