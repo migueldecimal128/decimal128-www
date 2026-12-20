@@ -181,7 +181,7 @@ Each table is one application on one machine, fastest first. **p10–p90** is th
 | c | decnumber | 1,513.5 | 1,545.2–1,636.0 | ✓ | decNumber-3.68 |
 | java | bigdecimal | 2,801.9 | 2,907.7–3,161.6 | ✓ | BigDecimal-JDK21.0.11 |
 
-> c libbid: `POWER(1+r, −n)` maps to libbid's general `bid128_pow` (computed in binary128); d128 uses the integer-exponent `d128_compound`, decNumber `decNumberPower`. libbid has no integer-exponent power. The string re-layout is ≈2% here.
+> c libbid: `POWER(1+r, −n)` maps to libbid's general `bid128_pow` (computed in binary128); decimal128-c uses the integer-exponent `d128_compound`, decNumber `decNumberPower`. libbid has no integer-exponent power. The string re-layout is ≈2% here.
 
 #### banking — Intel i7-8650U
 
@@ -193,7 +193,7 @@ Each table is one application on one machine, fastest first. **p10–p90** is th
 | c | libbid | 2,317.8 | 2,324.5–2,342.3 | ✓ | Intel-RDFP-20U4 |
 | c | decnumber | 4,119.7 | 4,131.6–4,150.6 | ✓ | decNumber-3.68 |
 
-> c libbid: `POWER(1+r, −n)` maps to libbid's general `bid128_pow` (computed in binary128); d128 uses the integer-exponent `d128_compound`, decNumber `decNumberPower`. libbid has no integer-exponent power. The string re-layout is ≈2% here.
+> c libbid: `POWER(1+r, −n)` maps to libbid's general `bid128_pow` (computed in binary128); decimal128-c uses the integer-exponent `d128_compound`, decNumber `decNumberPower`. libbid has no integer-exponent power. The string re-layout is ≈2% here.
 
 #### euro_conversion — Apple M3 Pro
 
@@ -277,7 +277,7 @@ Each table is one application on one machine, fastest first. **p10–p90** is th
 | java | bigdecimal | 40,270.8 | 42,998.8–46,662.7 | 20/20 | BigDecimal-JDK21.0.11 |
 | c | decnumber | 53,322.9 | 57,176.0–57,643.8 | 20/20 | decNumber-3.68 |
 
-> c libbid: `POWER` maps to libbid's general `bid128_pow` for both risk's integer exponent (the 5-year forecast) and its fractional one (1/12); d128 uses `d128_pown` for the integer case and `d128_pow` for the fractional one. libbid has no integer-exponent power.
+> c libbid: `POWER` maps to libbid's general `bid128_pow` for both risk's integer exponent (the 5-year forecast) and its fractional one (1/12); decimal128-c uses `d128_pown` for the integer case and `d128_pow` for the fractional one. libbid has no integer-exponent power.
 > † c libbid: faithfully rounded — 1 ULP high on the 5 hardest-tie predictions, so 5 of 20 outputs are not correctly rounded and it fails the gate
 
 #### risk_management — Intel i7-8650U
@@ -290,7 +290,7 @@ Each table is one application on one machine, fastest first. **p10–p90** is th
 | c | libbid | 35,835.4 | 35,938.8–36,166.9 | 15/20 † | Intel-RDFP-20U4 |
 | c | decnumber | 138,702.8 | 138,958.6–139,826.7 | 20/20 | decNumber-3.68 |
 
-> c libbid: `POWER` maps to libbid's general `bid128_pow` for both risk's integer exponent (the 5-year forecast) and its fractional one (1/12); d128 uses `d128_pown` for the integer case and `d128_pow` for the fractional one. libbid has no integer-exponent power.
+> c libbid: `POWER` maps to libbid's general `bid128_pow` for both risk's integer exponent (the 5-year forecast) and its fractional one (1/12); decimal128-c uses `d128_pown` for the integer case and `d128_pow` for the fractional one. libbid has no integer-exponent power.
 > † c libbid: faithfully rounded — 1 ULP high on the 5 hardest-tie predictions, so 5 of 20 outputs are not correctly rounded and it fails the gate
 
 #### tax_preparation — Apple M3 Pro
@@ -337,18 +337,18 @@ Each table is one application on one machine, fastest first. **p10–p90** is th
 | nc | c | libbid | 1,312.5 | 1,324.6–1,449.0 | ✓ | Intel-RDFP-20U4 |
 | nc | java | bigdecimal | 2,107.8 ⚠ | 2,407.7–2,626.6 | ✓ | BigDecimal-JDK21.0.11 |
 
-> ⚠ java d128 ca: external clock 957.1 ns/rec = 2.30× the harness's value.
-> ⚠ java d128-str ca: external clock 964.7 ns/rec = 2.07× the harness's value.
-> ⚠ kotlin d128 ca: external clock 1,085.0 ns/rec = 1.99× the harness's value.
-> ⚠ kotlin d128-str ca: external clock 1,119.4 ns/rec = 1.85× the harness's value.
+> ⚠ decimal128-java ca: external clock 957.1 ns/rec = 2.30× the harness's value.
+> ⚠ decimal128-java, string output, ca: external clock 964.7 ns/rec = 2.07× the harness's value.
+> ⚠ decimal128-kotlin ca: external clock 1,085.0 ns/rec = 1.99× the harness's value.
+> ⚠ decimal128-kotlin, string output, ca: external clock 1,119.4 ns/rec = 1.85× the harness's value.
 > c libbid: libbid's string conversion includes the `bid_to_gda_string` re-layout into decNumber's string form, about 14–17% of this row's compute.
 > ⚠ java bigdecimal ca: external clock 2,115.2 ns/rec = 1.62× the harness's value.
-> ⚠ kotlin d128 fed: external clock 8,873.0 ns/rec = 0.86× the harness's value.
+> ⚠ decimal128-kotlin fed: external clock 8,873.0 ns/rec = 0.86× the harness's value.
 > ⚠ java bigdecimal fed: external clock 8,981.9 ns/rec = 0.84× the harness's value.
-> ⚠ java d128 nc: external clock 1,182.2 ns/rec = 2.30× the harness's value.
-> ⚠ kotlin d128 nc: external clock 1,195.0 ns/rec = 2.26× the harness's value.
-> ⚠ java d128-str nc: external clock 1,298.0 ns/rec = 2.12× the harness's value.
-> ⚠ kotlin d128-str nc: external clock 1,352.1 ns/rec = 2.13× the harness's value.
+> ⚠ decimal128-java nc: external clock 1,182.2 ns/rec = 2.30× the harness's value.
+> ⚠ decimal128-kotlin nc: external clock 1,195.0 ns/rec = 2.26× the harness's value.
+> ⚠ decimal128-java, string output, nc: external clock 1,298.0 ns/rec = 2.12× the harness's value.
+> ⚠ decimal128-kotlin, string output, nc: external clock 1,352.1 ns/rec = 2.13× the harness's value.
 > ⚠ java bigdecimal nc: external clock 5,111.3 ns/rec = 2.42× the harness's value.
 
 #### tax_preparation — Intel i7-8650U
