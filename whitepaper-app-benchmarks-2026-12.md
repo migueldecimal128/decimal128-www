@@ -8,11 +8,11 @@ heading: "Application Benchmarks (December 2026)"
 
 <div class="whitepaper" markdown="1">
 
-*Results of 2026-12-19.*
+*Results of 2026-12-19 and 2026-12-20.*
 
 <div class="whitepaper-abstract" markdown="1">
 
-**Abstract.** Seven applications that compute with decimal numbers (banking, currency conversion, mortgage amortization, stock risk, tax returns, taxi fares and the Telco billing benchmark) were run with every decimal implementation available to them, on two machines: an Apple M3 Pro (arm64) and an Intel Core i7-8650U (x86_64). Every implementation's output was checked against a golden transcript. In C, decimal128-c is faster than Intel's libbid on every application on every machine, by a geometric mean of 3.38× on the M3 Pro and 2.74× on the i7-8650U, and faster than decNumber by 5.29× and 4.42×. decimal128-c-libbid, a drop-in replacement for libbid, sits between the two: decimal128-c is 1.51× and 1.28× faster. decimal128-c-bid, which runs decimal128-c's algorithms on values stored in libbid's BID128 encoding, is 1.09× and 1.09× slower than decimal128-c. In Go, the experimental built-in decimal128 type (math/decimal) is faster than decimal128-go on both workloads that have it.
+**Abstract.** Seven applications that compute with decimal numbers (banking, currency conversion, mortgage amortization, stock risk, tax returns, taxi fares and the Telco billing benchmark) were run with every decimal implementation available to them, on two machines: an Apple M3 Pro (arm64) and an Intel Core i7-8650U (x86_64). Every implementation's output was checked against a golden transcript. In C, decimal128-c is faster than Intel's libbid on every application on every machine, by a geometric mean of 3.57× on the M3 Pro and 2.74× on the i7-8650U, and faster than decNumber by 4.76× and 4.42×. decimal128-c-libbid, a drop-in replacement for libbid, sits between the two: decimal128-c is 1.54× and 1.28× faster. decimal128-c-bid, which runs decimal128-c's algorithms on values stored in libbid's BID128 encoding, is 1.09× and 1.09× slower than decimal128-c. In Go, the experimental built-in decimal128 type (math/decimal) is faster than decimal128-go on both workloads that have it.
 
 </div>
 
@@ -47,7 +47,7 @@ heading: "Application Benchmarks (December 2026)"
 | **decimal128-c-synth** | decimal128-c built without the compiler's 128-bit integer type, with 128-bit products made from 64-bit halves | 7ef7bf2 |
 | **decimal128-c-libbid** | Intel libbid's API and results, with Miguel's algorithms | 1fbd4d1 |
 | **decimal128-c-bid** | decimal128-c's API and algorithms with values stored in IEEE 754 BID128 encoding instead of decimal128-c's unpacked format (§2.1) | d1dc7e1 |
-| **decimal128-go**, **-csharp**, **-java**, **-kotlin**, **-swift**, **-zig**, **-rust** | the same library ported to each language | Go edf3e3e, C# 0781c8c, Java 320ce0d, Kotlin 5298a79, Swift 63baa78, Zig 050beba, Rust da424d0 |
+| **decimal128-go**, **-csharp**, **-java**, **-kotlin**, **-swift**, **-zig**, **-rust** | the same library ported to each language | Go f172276, C# 0b85bb9, Java aa087b4, Kotlin bc61c75, Swift 583e333, Zig 050beba, Rust da424d0 |
 | **libbid** | Intel Decimal Floating-Point Math Library | 2.0 Update 4 |
 | **decnumber** | IBM decNumber, decQuad module | 3.68 |
 | **math/decimal** | Go's experimental built-in decimal128 type (`GOEXPERIMENT=decimal`) | go-decimal 882c30baa0 |
@@ -57,7 +57,9 @@ heading: "Application Benchmarks (December 2026)"
 
 The figure reported is **compute**: nanoseconds per record for the application's arithmetic loop, after the input is loaded and before output is written, excluding process start-up. Each implementation runs in three separate processes; the figure is the fastest sample of all of them. On the JVM and CLR the loop is warmed first. On the M3 Pro, every implementation in every language ran in one interleaved run, except decimal128-swift, which was rerun later the same day after a fix to the Swift benchmark harnesses: they had called the library through unspecialized generic code and built a `String` for every value they printed, so they measured mostly harness overhead; decimal128-swift itself was also fixed to write every value straight into the output buffer, as decimal128-c does, rather than build a `String` and copy it. The C risk_management figures, on both machines and for every C implementation, also come from a later rerun the same day: the C harness's decimal128-c build had rescaled each value by converting the exponent to an integer and building the quantum with scaleB before every quantize, three library calls where libbid's build and every other language quantize to a stored 0.01 or 0.0001; it now does the same. mortgagemath and taxi_trips gained Swift, C#, Java, Kotlin, Zig and Rust versions the same evening, and were rerun on the M3 Pro in every language except math/decimal, whose figures are from the earlier run. Every port was then rerun on all of its applications after taking decimal128-c's short formatting path and its table-driven digit and exponent writers (decimal128-go with Go 1.27.5); decimal128-swift's banking and mortgagemath were rerun once more on an idle machine. decimal128-zig was then rerun on all three of its applications after a fix that gives its add, subtract, multiply, quantize, divide and compare decimal128-c's calling structure. On the i7-8650U, the C implementations ran in one interleaved run and the Go implementations in a second run. A ratio in this report is the other implementation's time divided by the decimal128 port's, so **a ratio above 1× means the decimal128 port is faster**, except in §3, where the ratio is math/decimal ÷ decimal128-go.
 
-tax_preparation computes one return per form, so its compute figures come from short samples and are the least stable in the report.
+On 2026-12-20 every application was rerun on the M3 Pro in every language except math/decimal, whose figures are from the earlier run, after three changes. First, the ports' benchmark harnesses were brought closer to the C harnesses: where the C harness writes each value's digits into a byte buffer, the Go, C#, Java, Kotlin and Swift harnesses now do the same instead of building a `String` for every value. The string-building versions are kept and timed alongside as **decimal128-*lang*, string output** (§4.1). Second, the C# harnesses warm the loop for 500 ms before timing it, as the JVM harnesses already warm theirs; before, much of the C# tax_preparation time was the .NET runtime's unoptimized first tier. Third, tax_preparation's arrays of tax-form lines were sized to the lines each form uses: the UW-Madison C code declared 1,000 entries and zeroed all of them for every return inside the timed loop, a 16 KB memset that made up a third (nc) to nearly half (ca) of decimal128-c's time per return; it also read the clock for every return, for a date it never prints. Every language now declares and zeroes the same number of entries (fed 77, ca 49, nc 48), and the clock is read only when the date is printed. The i7-8650U tax_preparation figures come from the earlier code, which zeroed all 1,000 entries.
+
+tax_preparation computes one return per form, so its compute figures come from short samples and are the least stable in the report. On the JVM, decimal128-java and decimal128-kotlin do not reach full optimization on tax fed within the run: their tax fed figures (about 13,000 and 10,000 ns) are several times their steady state (about 3,000 ns, measured in longer runs on the same machine), and BigDecimal's tax fed figure is not comparable with them either.
 
 ## 2. C: decimal128-c against the other C implementations
 
@@ -67,16 +69,16 @@ Time relative to decimal128-c on the same machine (above 1× means decimal128-c 
 
 | App | decimal128-c ns/rec | decimal128-c-libbid | libbid | decnumber |
 |---|--:|--:|--:|--:|
-| banking | 582.3 | 1.14× | 1.84× | 2.62× |
-| euro_conversion | 272.0 | 2.13× | 2.90× | 2.48× |
-| mortgagemath | 9,347.3 | 1.24× | 3.37× | 6.70× |
-| risk_management | 3,075.0 | 1.44× | 4.99× (15/20 †) | 17.31× |
-| tax ca | 350.8 | 1.56× | 2.58× | 4.02× |
-| tax fed | 1,789.4 | 1.46× | 2.15× | 3.47× |
-| tax nc | 497.7 | 1.82× | 3.19× | 4.94× |
-| taxi_trips | 72.3 | 1.38× | 5.42× | 8.67× |
-| telco | 17.4 | 1.71× | 6.75× | 7.22× |
-| **geomean** | | **1.51×** | **3.38×** | **5.29×** |
+| banking | 543.5 | 1.14× | 1.97× | 2.78× |
+| euro_conversion | 270.3 | 2.14× | 2.90× | 2.49× |
+| mortgagemath | 9,374.6 | 1.22× | 3.33× | 6.67× |
+| risk_management | 3,068.8 | 1.45× | 5.01× (15/20 †) | 17.38× |
+| tax ca | 244.0 | 1.63× | 3.15× | 2.88× |
+| tax fed | 1,396.4 | 1.59× | 2.44× | 3.05× |
+| tax nc | 369.9 | 1.77× | 3.55× | 2.73× |
+| taxi_trips | 71.3 | 1.48× | 5.49× | 8.85× |
+| telco | 17.2 | 1.72× | 6.62× | 7.29× |
+| **geomean** | | **1.54×** | **3.57×** | **4.76×** |
 
 #### Intel i7-8650U
 
@@ -116,7 +118,7 @@ These figures come from separate runs that alternated the two, decimal128-c then
 | telco | 16.7 | 18.1 | 1.08× | 46.1 | 51.1 | 1.11× |
 | **geomean** | | | **1.09×** | | | **1.09×** |
 
-The decimal128-c figures here differ slightly from the ones above, which come from another run.
+The decimal128-c figures here differ from the ones above, which come from another run; these tax_preparation figures predate the change to its line arrays (§1.4).
 
 ## 3. Go: decimal128-go against math/decimal
 
@@ -124,26 +126,40 @@ Go's built-in decimal128 is in two of the applications. Time in ns per record; t
 
 | App | Apple M3 Pro decimal128-go | Apple M3 Pro math/decimal | ratio | Intel i7-8650U decimal128-go | Intel i7-8650U math/decimal | ratio |
 |---|--:|--:|--:|--:|--:|--:|
-| mortgagemath | 11,287.1 | 8,412.4 | 0.75× | 21,423.7 | 15,656.5 | 0.73× |
-| taxi_trips | 122.6 | 80.6 | 0.66× | 305.9 | 219.0 | 0.72× |
+| mortgagemath | 10,851.3 | 8,412.4 | 0.78× | 21,423.7 | 15,656.5 | 0.73× |
+| taxi_trips | 121.7 | 80.6 | 0.66× | 305.9 | 219.0 | 0.72× |
 
 ## 4. Across languages (Apple M3 Pro)
 
-Compute time of each language's port (decimal128-c, decimal128-go, and so on), ns per record. Every language runs mortgagemath and taxi_trips; the four UW-Madison applications have no Zig or Rust version, and telco has no Rust version.
+Compute time of each language's port (decimal128-c, decimal128-go, and so on), ns per record. Every language runs mortgagemath and taxi_trips; the four UW-Madison applications have no Zig or Rust version, and telco has no Rust version. For the JVM's tax fed figures, see §1.4.
 
 | App | c | go | swift | csharp | java | kotlin | zig | rust |
 |---|--:|--:|--:|--:|--:|--:|--:|--:|
-| banking | 582.3 | 683.7 | 1,126.4 | 582.9 | 941.6 | 771.1 | – | – |
-| euro_conversion | 272.0 | 723.1 | 761.0 | 588.8 | 887.5 | 782.3 | – | – |
-| mortgagemath | 9,347.3 | 11,200.0 | 10,055.1 | 15,279.2 | 16,984.4 | 19,155.4 | 9,333.8 | 9,015.4 |
-| risk_management | 3,075.0 | 4,218.8 | 3,764.6 | 5,404.1 | 7,191.6 | 7,622.9 | – | – |
-| tax ca | 350.8 | 369.8 | 867.5 | 6,164.2 | 1,206.2 | 1,288.5 | – | – |
-| tax fed | 1,789.4 | 1,915.9 | 10,611.1 | 25,750.0 | 18,486.2 | 18,194.5 | – | – |
-| tax nc | 497.7 | 556.0 | 1,145.6 | 10,283.3 | 2,095.1 | 2,055.3 | – | – |
-| taxi_trips | 72.3 | 123.1 | 129.6 | 116.1 | 251.4 | 220.7 | 70.9 | 73.6 |
-| telco | 17.4 | 38.0 | 26.2 | 35.1 | 50.1 | 63.9 | 16.7 | – |
+| banking | 543.5 | 623.8 | 560.1 | 527.2 | 736.5 | 678.6 | – | – |
+| euro_conversion | 270.3 | 316.9 | 270.0 | 394.0 | 421.8 | 468.8 | – | – |
+| mortgagemath | 9,374.6 | 10,851.3 | 9,851.2 | 15,234.8 | 17,197.2 | 19,717.3 | 9,317.2 | 9,389.0 |
+| risk_management | 3,068.8 | 4,068.8 | 3,614.6 | 4,495.8 | 5,566.6 | 5,806.2 | – | – |
+| tax ca | 244.0 | 363.7 | 290.0 | 302.8 | 416.5 | 545.5 | – | – |
+| tax fed | 1,396.4 | 1,766.1 | 1,366.6 | 2,080.8 | 12,974.0 | 10,320.8 | – | – |
+| tax nc | 369.9 | 509.7 | 430.3 | 523.2 | 513.1 | 528.6 | – | – |
+| taxi_trips | 71.3 | 121.7 | 86.2 | 115.9 | 187.6 | 219.8 | 70.0 | 73.8 |
+| telco | 17.2 | 25.1 | 26.9 | 34.3 | 40.5 | 40.4 | 16.8 | – |
 
-Each language's own decimal type, relative to that language's decimal128 port (above 1× means the port is faster): Java BigDecimal is 1.18×–5.38× slower across the seven workloads it runs; on telco, Kotlin's BigDecimal is 2.04× slower and C#'s System.Decimal 2.57× slower. Swift Foundation's Decimal fails telco's check (it prints 57628.3 for 57628.30) and is not timed.
+Each language's own decimal type, relative to that language's decimal128 port (above 1× means the port is faster): Java BigDecimal is 3.14×–7.23× slower on the six workloads it runs other than tax fed, where neither has reached steady state (§1.4); on telco, Kotlin's BigDecimal is 3.26× slower and C#'s System.Decimal 2.95× slower. Swift Foundation's Decimal fails telco's check (it prints 57628.3 for 57628.30) and is not timed.
+
+### 4.1 Values written into a buffer, or through strings
+
+How much of each figure is output: each port's time when the harness writes values' digits into a byte buffer, as the C harnesses do (the figures above), and when it builds a `String` for each value instead (**string output**), ns per record. Only applications whose output handling changed have both.
+
+| App | go | swift | csharp | java | kotlin |
+|---|--:|--:|--:|--:|--:|
+| banking | – | 560.1 → 1,124.2 (2.01×) | – | – | – |
+| euro_conversion | 316.9 → 546.5 (1.72×) | 270.0 → 770.2 (2.85×) | 394.0 → 542.3 (1.38×) | 421.8 → 651.2 (1.54×) | 468.8 → 780.0 (1.66×) |
+| risk_management | 4,068.8 → 4,358.4 (1.07×) | – | – | 5,566.6 → 5,831.2 (1.05×) | 5,806.2 → 6,037.5 (1.04×) |
+| tax ca | – | – | 302.8 → 329.0 (1.09×) | 416.5 → 465.2 (1.12×) | 545.5 → 604.4 (1.11×) |
+| tax fed | – | – | 2,080.8 → 2,286.1 (1.10×) | 12,974.0 → 14,197.9 (1.09×) | 10,320.8 → 11,262.0 (1.09×) |
+| tax nc | – | – | 523.2 → 563.8 (1.08×) | 513.1 → 611.0 (1.19×) | 528.6 → 633.7 (1.20×) |
+| telco | 25.1 → 32.8 (1.31×) | – | 34.3 → 41.6 (1.21×) | 40.5 → 48.6 (1.20×) | 40.4 → 48.7 (1.21×) |
 
 ## Appendix: every result
 
@@ -153,18 +169,19 @@ Each table is one application on one machine, fastest first. **p10–p90** is th
 
 | lang | impl | compute ns/rec | p10–p90 | correct | version |
 |---|---|--:|--:|:--:|---|
-| c | decimal128-c | **582.3** | 584.2–595.8 | ✓ | 7ef7bf2 |
-| csharp | decimal128-csharp | 582.9 | 587.9–1,094.7 | ✓ | 0781c8c |
-| c | decimal128-c-libbid | 661.2 | 664.3–672.6 | ✓ | 1fbd4d1 |
-| go | decimal128-go | 683.7 | 688.7–873.7 | ✓ | edf3e3e |
-| kotlin | decimal128-kotlin | 771.1 | 823.8–1,045.4 | ✓ | 5298a79 |
-| java | decimal128-java | 941.6 | 999.9–1,509.8 | ✓ | 320ce0d |
-| c | libbid | 1,073.7 | 1,121.8–1,173.5 | ✓ | Intel-RDFP-20U4 |
-| swift | decimal128-swift | 1,126.4 | 1,129.0–1,222.5 | ✓ | 63baa78 |
-| c | decnumber | 1,527.9 | 1,622.7–1,647.4 | ✓ | decNumber-3.68 |
-| java | bigdecimal | 3,026.7 | 3,099.4–3,344.0 | ✓ | BigDecimal-JDK21.0.11 |
+| csharp | decimal128-csharp | **527.2** | 536.0–1,051.4 | ✓ | 0b85bb9 |
+| c | decimal128-c | 543.5 | 548.9–589.7 | ✓ | 7ef7bf2 |
+| swift | decimal128-swift | 560.1 | 562.6–608.4 | ✓ | 583e333 |
+| c | decimal128-c-libbid | 619.0 | 622.5–670.6 | ✓ | 1fbd4d1 |
+| go | decimal128-go | 623.8 | 628.5–811.6 | ✓ | f172276 |
+| kotlin | decimal128-kotlin | 678.6 | 739.2–1,000.7 | ✓ | bc61c75 |
+| java | decimal128-java | 736.5 | 792.7–1,208.1 | ✓ | aa087b4 |
+| c | libbid | 1,072.4 | 1,074.1–1,160.6 | ✓ | Intel-RDFP-20U4 |
+| swift | decimal128-swift, string output | 1,124.2 | 1,203.3–1,217.1 | ✓ | 583e333 |
+| c | decnumber | 1,513.5 | 1,545.2–1,636.0 | ✓ | decNumber-3.68 |
+| java | bigdecimal | 2,801.9 | 2,907.7–3,161.6 | ✓ | BigDecimal-JDK21.0.11 |
 
-> c libbid: `POWER(1+r, −n)` maps to libbid's general `bid128_pow` (computed in binary128); decimal128-c uses the integer-exponent `d128_compound`, decNumber `decNumberPower`. libbid has no integer-exponent power. The string re-layout is ≈2% here.
+> c libbid: `POWER(1+r, −n)` maps to libbid's general `bid128_pow` (computed in binary128); d128 uses the integer-exponent `d128_compound`, decNumber `decNumberPower`. libbid has no integer-exponent power. The string re-layout is ≈2% here.
 
 #### banking — Intel i7-8650U
 
@@ -176,26 +193,29 @@ Each table is one application on one machine, fastest first. **p10–p90** is th
 | c | libbid | 2,317.8 | 2,324.5–2,342.3 | ✓ | Intel-RDFP-20U4 |
 | c | decnumber | 4,119.7 | 4,131.6–4,150.6 | ✓ | decNumber-3.68 |
 
-> c libbid: `POWER(1+r, −n)` maps to libbid's general `bid128_pow` (computed in binary128); decimal128-c uses the integer-exponent `d128_compound`, decNumber `decNumberPower`. libbid has no integer-exponent power. The string re-layout is ≈2% here.
+> c libbid: `POWER(1+r, −n)` maps to libbid's general `bid128_pow` (computed in binary128); d128 uses the integer-exponent `d128_compound`, decNumber `decNumberPower`. libbid has no integer-exponent power. The string re-layout is ≈2% here.
 
 #### euro_conversion — Apple M3 Pro
 
 | lang | impl | compute ns/rec | p10–p90 | correct | version |
 |---|---|--:|--:|:--:|---|
-| c | decimal128-c | **272.0** | 291.8–294.3 | ✓ | 7ef7bf2 |
-| c | decimal128-c-libbid | 578.3 | 622.1–636.7 | ✓ | 1fbd4d1 |
-| csharp | decimal128-csharp | 588.8 | 593.8–610.2 | ✓ | 0781c8c |
-| c | decnumber | 673.3 | 724.2–739.6 | ✓ | decNumber-3.68 |
-| go | decimal128-go | 723.1 | 730.8–789.0 | ✓ | edf3e3e |
-| swift | decimal128-swift | 761.0 | 818.1–835.4 | ✓ | 63baa78 |
-| kotlin | decimal128-kotlin | 782.3 ⚠ | 926.2–1,220.8 | ✓ | 5298a79 |
-| c | libbid | 788.5 | 842.7–852.0 | ✓ | Intel-RDFP-20U4 |
-| java | decimal128-java | 887.5 | 942.0–1,257.7 | ✓ | 320ce0d |
-| java | bigdecimal | 2,856.2 ⚠ | 3,316.6–3,815.0 | ✓ | BigDecimal-JDK21.0.11 |
+| swift | decimal128-swift | **270.0** | 291.2–294.2 | ✓ | 583e333 |
+| c | decimal128-c | 270.3 | 290.7–297.0 | ✓ | 7ef7bf2 |
+| go | decimal128-go | 316.9 | 340.9–348.1 | ✓ | f172276 |
+| csharp | decimal128-csharp | 394.0 | 395.7–399.4 | ✓ | 0b85bb9 |
+| java | decimal128-java | 421.8 | 481.6–517.8 | ✓ | aa087b4 |
+| kotlin | decimal128-kotlin | 468.8 | 500.1–559.1 | ✓ | bc61c75 |
+| csharp | decimal128-csharp, string output | 542.3 | 575.6–594.2 | ✓ | 0b85bb9 |
+| go | decimal128-go, string output | 546.5 | 553.1–599.0 | ✓ | f172276 |
+| c | decimal128-c-libbid | 577.3 | 620.6–627.9 | ✓ | 1fbd4d1 |
+| java | decimal128-java, string output | 651.2 | 708.7–1,038.4 | ✓ | aa087b4 |
+| c | decnumber | 671.9 | 724.4–734.1 | ✓ | decNumber-3.68 |
+| swift | decimal128-swift, string output | 770.2 | 822.5–838.3 | ✓ | 583e333 |
+| kotlin | decimal128-kotlin, string output | 780.0 | 874.5–1,416.0 | ✓ | bc61c75 |
+| c | libbid | 783.1 | 842.7–848.2 | ✓ | Intel-RDFP-20U4 |
+| java | bigdecimal | 2,808.8 | 3,352.0–3,718.4 | ✓ | BigDecimal-JDK21.0.11 |
 
-> ⚠ decimal128-kotlin: external clock 1,145.3 ns/rec = 1.46× the harness's value.
-> c libbid: libbid's string conversion is `bid128_to_string` plus `bid_to_gda_string`, a re-layout into decNumber's string form so the transcript matches the golden; the re-layout is about 29% of this row's compute (all string conversion ≈ 55%). decimal128-c and decNumber format in one step.
-> ⚠ java bigdecimal: external clock 3,599.1 ns/rec = 1.26× the harness's value.
+> c libbid: libbid's string conversion is `bid128_to_string` plus `bid_to_gda_string`, a re-layout into decNumber's string form so the transcript matches the golden; the re-layout is about 29% of this row's compute (all string conversion ≈ 55%). d128 and decNumber format in one step.
 
 #### euro_conversion — Intel i7-8650U
 
@@ -207,25 +227,25 @@ Each table is one application on one machine, fastest first. **p10–p90** is th
 | c | decnumber | 2,272.3 | 2,278.7–2,310.9 | ✓ | decNumber-3.68 |
 | c | libbid | 2,420.8 | 2,431.9–2,470.7 | ✓ | Intel-RDFP-20U4 |
 
-> c libbid: libbid's string conversion is `bid128_to_string` plus `bid_to_gda_string`, a re-layout into decNumber's string form so the transcript matches the golden; the re-layout is about 29% of this row's compute (all string conversion ≈ 55%). decimal128-c and decNumber format in one step.
+> c libbid: libbid's string conversion is `bid128_to_string` plus `bid_to_gda_string`, a re-layout into decNumber's string form so the transcript matches the golden; the re-layout is about 29% of this row's compute (all string conversion ≈ 55%). d128 and decNumber format in one step.
 
 #### mortgagemath — Apple M3 Pro
 
 | lang | impl | compute ns/rec | p10–p90 | correct | version |
 |---|---|--:|--:|:--:|---|
 | go | mathdecimal | **8,412.4** | 8,441.6–8,698.5 | ✓ | 882c30baa0 |
-| rust | decimal128-rust | 9,015.4 | 9,436.8–9,979.8 | ✓ | da424d0 |
-| zig | decimal128-zig | 9,333.8 | 9,342.9–9,447.7 | ✓ | 050beba |
-| c | decimal128-c-synth | 9,344.3 | 9,346.6–9,975.3 | ✓ | 7ef7bf2 |
-| c | decimal128-c | 9,347.3 | 9,353.1–9,580.6 | ✓ | 7ef7bf2 |
-| swift | decimal128-swift | 10,055.1 | 10,119.6–10,514.0 | ✓ | 63baa78 |
-| go | decimal128-go | 11,200.0 | 11,213.2–11,283.5 | ✓ | edf3e3e |
-| c | decimal128-c-libbid | 11,607.2 | 11,671.7–12,137.9 | ✓ | 1fbd4d1 |
-| csharp | decimal128-csharp | 15,279.2 | 15,284.6–15,433.7 | ✓ | 0781c8c |
-| java | decimal128-java | 16,984.4 | 16,993.6–17,565.3 | ✓ | 320ce0d |
-| kotlin | decimal128-kotlin | 19,155.4 | 19,170.2–20,178.5 | ✓ | 5298a79 |
-| c | libbid | 31,467.8 | 31,475.4–31,672.2 | ✓ | Intel-RDFP-20U4 |
-| c | decnumber | 62,662.7 | 62,768.5–63,555.4 | ✓ | decNumber-3.68 |
+| c | decimal128-c-synth | 9,294.5 | 9,412.7–9,940.7 | ✓ | 7ef7bf2 |
+| zig | decimal128-zig | 9,317.2 | 9,320.9–9,386.0 | ✓ | 050beba |
+| c | decimal128-c | 9,374.6 | 9,375.6–9,464.7 | ✓ | 7ef7bf2 |
+| rust | decimal128-rust | 9,389.0 | 9,395.7–9,468.2 | ✓ | da424d0 |
+| swift | decimal128-swift | 9,851.2 | 9,857.6–10,625.5 | ✓ | 583e333 |
+| go | decimal128-go | 10,851.3 | 10,856.4–10,920.9 | ✓ | f172276 |
+| c | decimal128-c-libbid | 11,398.7 | 11,405.3–12,162.5 | ✓ | 1fbd4d1 |
+| csharp | decimal128-csharp | 15,234.8 | 15,238.8–15,288.5 | ✓ | 0b85bb9 |
+| java | decimal128-java | 17,197.2 | 17,203.5–17,908.8 | ✓ | aa087b4 |
+| kotlin | decimal128-kotlin | 19,717.3 | 19,726.3–20,037.1 | ✓ | bc61c75 |
+| c | libbid | 31,191.2 | 31,288.8–31,752.3 | ✓ | Intel-RDFP-20U4 |
+| c | decnumber | 62,549.5 | 62,603.6–63,995.2 | ✓ | decNumber-3.68 |
 
 #### mortgagemath — Intel i7-8650U
 
@@ -243,18 +263,21 @@ Each table is one application on one machine, fastest first. **p10–p90** is th
 
 | lang | impl | compute ns/rec | p10–p90 | correct | version |
 |---|---|--:|--:|:--:|---|
-| c | decimal128-c | **3,075.0** | 3,093.8–3,366.7 | 20/20 | 7ef7bf2 |
-| swift | decimal128-swift | 3,764.6 | 3,929.2–4,220.9 | 20/20 | 63baa78 |
-| go | decimal128-go | 4,218.8 | 4,250.0–4,635.4 | 20/20 | edf3e3e |
-| c | decimal128-c-libbid | 4,437.5 | 4,445.9–4,833.4 | 20/20 | 1fbd4d1 |
-| csharp | decimal128-csharp | 5,404.1 | 5,735.4–5,887.5 | 20/20 | 0781c8c |
-| java | decimal128-java | 7,191.6 | 7,753.9–8,198.2 | 20/20 | 320ce0d |
-| kotlin | decimal128-kotlin | 7,622.9 | 8,177.1–8,710.4 | 20/20 | 5298a79 |
-| c | libbid | 15,347.9 | 15,366.6–16,164.6 | 15/20 † | Intel-RDFP-20U4 |
-| java | bigdecimal | 40,239.6 | 44,101.8–47,310.4 | 20/20 | BigDecimal-JDK21.0.11 |
-| c | decnumber | 53,237.5 | 53,456.3–57,486.2 | 20/20 | decNumber-3.68 |
+| c | decimal128-c | **3,068.8** | 3,083.3–3,387.5 | 20/20 | 7ef7bf2 |
+| swift | decimal128-swift | 3,614.6 | 3,881.2–3,995.8 | 20/20 | 583e333 |
+| go | decimal128-go | 4,068.8 | 4,385.4–4,618.8 | 20/20 | f172276 |
+| go | decimal128-go, string output | 4,358.4 | 4,397.9–4,962.5 | 20/20 | f172276 |
+| c | decimal128-c-libbid | 4,437.5 | 4,450.0–4,787.5 | 20/20 | 1fbd4d1 |
+| csharp | decimal128-csharp | 4,495.8 | 4,839.6–4,908.4 | 20/20 | 0b85bb9 |
+| java | decimal128-java | 5,566.6 | 6,087.5–6,447.9 | 20/20 | aa087b4 |
+| kotlin | decimal128-kotlin | 5,806.2 | 6,218.8–6,552.1 | 20/20 | bc61c75 |
+| java | decimal128-java, string output | 5,831.2 | 6,314.6–6,610.4 | 20/20 | aa087b4 |
+| kotlin | decimal128-kotlin, string output | 6,037.5 | 6,431.2–6,706.2 | 20/20 | bc61c75 |
+| c | libbid | 15,389.6 | 15,412.5–16,513.1 | 15/20 † | Intel-RDFP-20U4 |
+| java | bigdecimal | 40,270.8 | 42,998.8–46,662.7 | 20/20 | BigDecimal-JDK21.0.11 |
+| c | decnumber | 53,322.9 | 57,176.0–57,643.8 | 20/20 | decNumber-3.68 |
 
-> c libbid: `POWER` maps to libbid's general `bid128_pow` for both risk's integer exponent (the 5-year forecast) and its fractional one (1/12); decimal128-c uses `d128_pown` for the integer case and `d128_pow` for the fractional one. libbid has no integer-exponent power.
+> c libbid: `POWER` maps to libbid's general `bid128_pow` for both risk's integer exponent (the 5-year forecast) and its fractional one (1/12); d128 uses `d128_pown` for the integer case and `d128_pow` for the fractional one. libbid has no integer-exponent power.
 > † c libbid: faithfully rounded — 1 ULP high on the 5 hardest-tie predictions, so 5 of 20 outputs are not correctly rounded and it fails the gate
 
 #### risk_management — Intel i7-8650U
@@ -267,51 +290,66 @@ Each table is one application on one machine, fastest first. **p10–p90** is th
 | c | libbid | 35,835.4 | 35,938.8–36,166.9 | 15/20 † | Intel-RDFP-20U4 |
 | c | decnumber | 138,702.8 | 138,958.6–139,826.7 | 20/20 | decNumber-3.68 |
 
-> c libbid: `POWER` maps to libbid's general `bid128_pow` for both risk's integer exponent (the 5-year forecast) and its fractional one (1/12); decimal128-c uses `d128_pown` for the integer case and `d128_pow` for the fractional one. libbid has no integer-exponent power.
+> c libbid: `POWER` maps to libbid's general `bid128_pow` for both risk's integer exponent (the 5-year forecast) and its fractional one (1/12); d128 uses `d128_pown` for the integer case and `d128_pow` for the fractional one. libbid has no integer-exponent power.
 > † c libbid: faithfully rounded — 1 ULP high on the 5 hardest-tie predictions, so 5 of 20 outputs are not correctly rounded and it fails the gate
 
 #### tax_preparation — Apple M3 Pro
 
 | sub | lang | impl | compute ns/rec | p10–p90 | correct | version |
 |---|---|---|--:|--:|:--:|---|
-| ca | c | decimal128-c | **350.8** ⚠ | 460.2–537.3 | ✓ | 7ef7bf2 |
-| ca | go | decimal128-go | 369.8 | 377.1–416.4 | ✓ | edf3e3e |
-| ca | c | decimal128-c-libbid | 546.6 | 649.9–743.8 | ✓ | 1fbd4d1 |
-| ca | swift | decimal128-swift | 867.5 | 933.9–964.0 | ✓ | 63baa78 |
-| ca | c | libbid | 904.7 | 1,011.6–1,096.8 | ✓ | Intel-RDFP-20U4 |
-| ca | java | decimal128-java | 1,206.2 | 1,318.9–1,836.0 | ✓ | 320ce0d |
-| ca | kotlin | decimal128-kotlin | 1,288.5 | 4,105.8–4,649.0 | ✓ | 5298a79 |
-| ca | c | decnumber | 1,411.4 | 1,416.7–1,534.0 | ✓ | decNumber-3.68 |
-| ca | java | bigdecimal | 2,064.7 | 2,361.7–2,961.5 | ✓ | BigDecimal-JDK21.0.11 |
-| ca | csharp | decimal128-csharp | 6,164.2 ⚠ | 6,965.7–8,691.2 | ✓ | 0781c8c |
-| fed | c | decimal128-c | **1,789.4** | 1,943.9–2,116.7 | ✓ | 7ef7bf2 |
-| fed | go | decimal128-go | 1,915.9 | 1,952.8–2,139.9 | ✓ | edf3e3e |
-| fed | c | decimal128-c-libbid | 2,605.3 | 2,798.3–2,857.5 | ✓ | 1fbd4d1 |
-| fed | c | libbid | 3,847.2 | 4,123.4–4,253.1 | ✓ | Intel-RDFP-20U4 |
-| fed | c | decnumber | 6,201.0 | 6,651.9–6,781.9 | ✓ | decNumber-3.68 |
-| fed | swift | decimal128-swift | 10,611.1 | 11,356.4–11,518.6 | ✓ | 63baa78 |
-| fed | kotlin | decimal128-kotlin | 18,194.5 ⚠ | 19,444.5–23,437.5 | ✓ | 5298a79 |
-| fed | java | decimal128-java | 18,486.2 ⚠ | 19,200.6–23,195.2 | ✓ | 320ce0d |
-| fed | java | bigdecimal | 21,866.8 | 24,454.1–31,558.4 | ✓ | BigDecimal-JDK21.0.11 |
-| fed | csharp | decimal128-csharp | 25,750.0 | 28,583.5–35,439.6 | ✓ | 0781c8c |
-| nc | c | decimal128-c | **497.7** | 607.9–700.5 | ✓ | 7ef7bf2 |
-| nc | go | decimal128-go | 556.0 | 569.0–614.8 | ✓ | edf3e3e |
-| nc | c | decimal128-c-libbid | 905.0 | 1,052.3–1,130.3 | ✓ | 1fbd4d1 |
-| nc | swift | decimal128-swift | 1,145.6 | 1,209.8–1,224.1 | ✓ | 63baa78 |
-| nc | c | libbid | 1,587.2 | 1,755.2–1,887.4 | ✓ | Intel-RDFP-20U4 |
-| nc | kotlin | decimal128-kotlin | 2,055.3 ⚠ | 2,188.3–6,842.0 | ✓ | 5298a79 |
-| nc | java | decimal128-java | 2,095.1 | 2,682.7–2,950.8 | ✓ | 320ce0d |
-| nc | c | decnumber | 2,460.4 | 2,477.5–2,661.6 | ✓ | decNumber-3.68 |
-| nc | java | bigdecimal | 7,101.2 | 7,550.6–8,271.4 | ✓ | BigDecimal-JDK21.0.11 |
-| nc | csharp | decimal128-csharp | 10,283.3 ⚠ | 11,712.5–14,820.8 | ✓ | 0781c8c |
+| ca | c | decimal128-c | **244.0** | 260.4–263.0 | ✓ | 7ef7bf2 |
+| ca | swift | decimal128-swift | 290.0 | 305.6–315.5 | ✓ | 583e333 |
+| ca | csharp | decimal128-csharp | 302.8 | 304.7–310.1 | ✓ | 0b85bb9 |
+| ca | csharp | decimal128-csharp, string output | 329.0 | 331.3–346.5 | ✓ | 0b85bb9 |
+| ca | go | decimal128-go | 363.7 | 373.7–410.3 | ✓ | f172276 |
+| ca | c | decimal128-c-libbid | 397.1 | 433.5–441.3 | ✓ | 1fbd4d1 |
+| ca | java | decimal128-java | 416.5 ⚠ | 447.5–493.8 | ✓ | aa087b4 |
+| ca | java | decimal128-java, string output | 465.2 ⚠ | 500.4–579.0 | ✓ | aa087b4 |
+| ca | kotlin | decimal128-kotlin | 545.5 ⚠ | 580.0–936.0 | ✓ | bc61c75 |
+| ca | kotlin | decimal128-kotlin, string output | 604.4 ⚠ | 620.0–1,035.7 | ✓ | bc61c75 |
+| ca | c | decnumber | 702.8 | 756.2–761.7 | ✓ | decNumber-3.68 |
+| ca | c | libbid | 768.9 | 776.9–851.9 | ✓ | Intel-RDFP-20U4 |
+| ca | java | bigdecimal | 1,308.4 ⚠ | 1,525.4–1,810.6 | ✓ | BigDecimal-JDK21.0.11 |
+| fed | swift | decimal128-swift | **1,366.6** | 1,456.1–1,483.7 | ✓ | 583e333 |
+| fed | c | decimal128-c | 1,396.4 | 1,500.0–1,519.7 | ✓ | 7ef7bf2 |
+| fed | go | decimal128-go | 1,766.1 | 1,802.6–1,973.7 | ✓ | f172276 |
+| fed | csharp | decimal128-csharp | 2,080.8 | 2,094.4–2,125.9 | ✓ | 0b85bb9 |
+| fed | c | decimal128-c-libbid | 2,213.9 | 2,377.8–2,420.4 | ✓ | 1fbd4d1 |
+| fed | csharp | decimal128-csharp, string output | 2,286.1 | 2,313.0–2,358.3 | ✓ | 0b85bb9 |
+| fed | c | libbid | 3,409.7 | 3,658.3–3,754.2 | ✓ | Intel-RDFP-20U4 |
+| fed | c | decnumber | 4,260.4 | 4,355.9–4,734.4 | ✓ | decNumber-3.68 |
+| fed | kotlin | decimal128-kotlin | 10,320.8 ⚠ | 11,112.1–16,167.1 | ✓ | bc61c75 |
+| fed | java | bigdecimal | 10,633.4 ⚠ | 11,579.2–15,212.5 | ✓ | BigDecimal-JDK21.0.11 |
+| fed | kotlin | decimal128-kotlin, string output | 11,262.0 | 12,619.1–18,354.7 | ✓ | bc61c75 |
+| fed | java | decimal128-java | 12,974.0 | 13,510.4–14,687.5 | ✓ | aa087b4 |
+| fed | java | decimal128-java, string output | 14,197.9 | 14,739.6–16,284.4 | ✓ | aa087b4 |
+| nc | c | decimal128-c | **369.9** | 397.8–402.0 | ✓ | 7ef7bf2 |
+| nc | swift | decimal128-swift | 430.3 | 459.2–469.6 | ✓ | 583e333 |
+| nc | go | decimal128-go | 509.7 | 521.7–571.5 | ✓ | f172276 |
+| nc | java | decimal128-java | 513.1 ⚠ | 549.8–576.5 | ✓ | aa087b4 |
+| nc | csharp | decimal128-csharp | 523.2 | 526.1–531.4 | ✓ | 0b85bb9 |
+| nc | kotlin | decimal128-kotlin | 528.6 ⚠ | 569.4–619.0 | ✓ | bc61c75 |
+| nc | csharp | decimal128-csharp, string output | 563.8 | 566.5–580.0 | ✓ | 0b85bb9 |
+| nc | java | decimal128-java, string output | 611.0 ⚠ | 655.2–742.7 | ✓ | aa087b4 |
+| nc | kotlin | decimal128-kotlin, string output | 633.7 ⚠ | 685.4–900.7 | ✓ | bc61c75 |
+| nc | c | decimal128-c-libbid | 655.2 | 700.2–718.1 | ✓ | 1fbd4d1 |
+| nc | c | decnumber | 1,010.1 | 1,086.7–1,094.3 | ✓ | decNumber-3.68 |
+| nc | c | libbid | 1,312.5 | 1,324.6–1,449.0 | ✓ | Intel-RDFP-20U4 |
+| nc | java | bigdecimal | 2,107.8 ⚠ | 2,407.7–2,626.6 | ✓ | BigDecimal-JDK21.0.11 |
 
-> ⚠ decimal128-c ca: external clock 459.8 ns/rec = 1.31× the harness's value.
+> ⚠ java d128 ca: external clock 957.1 ns/rec = 2.30× the harness's value.
+> ⚠ java d128-str ca: external clock 964.7 ns/rec = 2.07× the harness's value.
+> ⚠ kotlin d128 ca: external clock 1,085.0 ns/rec = 1.99× the harness's value.
+> ⚠ kotlin d128-str ca: external clock 1,119.4 ns/rec = 1.85× the harness's value.
 > c libbid: libbid's string conversion includes the `bid_to_gda_string` re-layout into decNumber's string form, about 14–17% of this row's compute.
-> ⚠ decimal128-csharp ca: external clock 2,842.3 ns/rec = 0.46× the harness's value.
-> ⚠ decimal128-kotlin fed: external clock 16,369.4 ns/rec = 0.90× the harness's value.
-> ⚠ decimal128-java fed: external clock 16,065.1 ns/rec = 0.87× the harness's value.
-> ⚠ decimal128-kotlin nc: external clock 114.9 ns/rec = 0.06× the harness's value.
-> ⚠ decimal128-csharp nc: external clock 5,462.2 ns/rec = 0.53× the harness's value.
+> ⚠ java bigdecimal ca: external clock 2,115.2 ns/rec = 1.62× the harness's value.
+> ⚠ kotlin d128 fed: external clock 8,873.0 ns/rec = 0.86× the harness's value.
+> ⚠ java bigdecimal fed: external clock 8,981.9 ns/rec = 0.84× the harness's value.
+> ⚠ java d128 nc: external clock 1,182.2 ns/rec = 2.30× the harness's value.
+> ⚠ kotlin d128 nc: external clock 1,195.0 ns/rec = 2.26× the harness's value.
+> ⚠ java d128-str nc: external clock 1,298.0 ns/rec = 2.12× the harness's value.
+> ⚠ kotlin d128-str nc: external clock 1,352.1 ns/rec = 2.13× the harness's value.
+> ⚠ java bigdecimal nc: external clock 5,111.3 ns/rec = 2.42× the harness's value.
 
 #### tax_preparation — Intel i7-8650U
 
@@ -339,19 +377,21 @@ Each table is one application on one machine, fastest first. **p10–p90** is th
 
 | lang | impl | compute ns/rec | p10–p90 | correct | version |
 |---|---|--:|--:|:--:|---|
-| zig | decimal128-zig | **70.9** | 71.0–71.1 | ✓ | 050beba |
-| c | decimal128-c-synth | 71.8 | 72.2–73.2 | ✓ | 7ef7bf2 |
-| c | decimal128-c | 72.3 | 73.0–73.2 | ✓ | 7ef7bf2 |
-| rust | decimal128-rust | 73.6 | 74.1–74.2 | ✓ | da424d0 |
+| zig | decimal128-zig | **70.0** | 70.7–71.1 | ✓ | 050beba |
+| c | decimal128-c-synth | 70.4 | 72.7–73.2 | ✓ | 7ef7bf2 |
+| c | decimal128-c | 71.3 | 72.5–72.9 | ✓ | 7ef7bf2 |
+| rust | decimal128-rust | 73.8 | 73.9–74.1 | ✓ | da424d0 |
 | go | mathdecimal | 80.6 | 80.8–81.3 | ✓ | 882c30baa0 |
-| c | decimal128-c-libbid | 99.7 | 99.9–106.3 | ✓ | 1fbd4d1 |
-| csharp | decimal128-csharp | 116.1 | 116.1–116.3 | ✓ | 0781c8c |
-| go | decimal128-go | 123.1 | 123.2–123.6 | ✓ | edf3e3e |
-| swift | decimal128-swift | 129.6 | 129.7–131.6 | ✓ | 63baa78 |
-| kotlin | decimal128-kotlin | 220.7 | 221.0–226.2 | ✓ | 5298a79 |
-| java | decimal128-java | 251.4 | 251.8–260.5 | ✓ | 320ce0d |
-| c | libbid | 391.8 | 392.4–418.9 | ✓ | Intel-RDFP-20U4 |
-| c | decnumber | 627.2 | 627.9–630.6 | ✓ | decNumber-3.68 |
+| swift | decimal128-swift | 86.2 | 86.2–86.6 | ✓ | 583e333 |
+| c | decimal128-c-libbid | 105.6 ⚠ | 105.7–106.4 | ✓ | 1fbd4d1 |
+| csharp | decimal128-csharp | 115.9 | 115.9–116.3 | ✓ | 0b85bb9 |
+| go | decimal128-go | 121.7 | 121.8–122.5 | ✓ | f172276 |
+| java | decimal128-java | 187.6 | 187.6–188.2 | ✓ | aa087b4 |
+| kotlin | decimal128-kotlin | 219.8 | 220.3–230.4 | ✓ | bc61c75 |
+| c | libbid | 391.1 | 391.3–412.7 | ✓ | Intel-RDFP-20U4 |
+| c | decnumber | 631.2 | 631.4–633.5 | ✓ | decNumber-3.68 |
+
+> ⚠ c c-libbid: external clock 93.2 ns/rec = 0.88× the harness's value.
 
 #### taxi_trips — Intel i7-8650U
 
@@ -369,20 +409,24 @@ Each table is one application on one machine, fastest first. **p10–p90** is th
 
 | lang | impl | compute ns/rec | p10–p90 | correct | version |
 |---|---|--:|--:|:--:|---|
-| zig | decimal128-zig | **16.7** | 17.0–17.5 | ✓ | 050beba |
-| c | decimal128-c-synth | 17.2 | 17.5–17.7 | ✓ | 7ef7bf2 |
-| c | decimal128-c | 17.4 | 17.6–17.6 | ✓ | 7ef7bf2 |
-| swift | decimal128-swift | 26.2 | 26.9–27.0 | ✓ | 63baa78 |
-| c | decimal128-c-libbid | 29.7 | 30.8–30.9 | ✓ | 1fbd4d1 |
-| csharp | decimal128-csharp | 35.1 | 35.2–36.5 | ✓ | 0781c8c |
-| go | decimal128-go | 38.0 | 38.3–38.8 | ✓ | edf3e3e |
-| java | decimal128-java | 50.1 | 50.4–51.3 | ✓ | 320ce0d |
-| kotlin | decimal128-kotlin | 63.9 | 64.0–64.6 | ✓ | 5298a79 |
-| csharp | systemdecimal | 103.4 | 103.4–105.9 | ✓ | System.Decimal-.NET10.0.16 |
-| c | libbid | 117.5 | 118.6–118.9 | ✓ | Intel-RDFP-20U4 |
-| c | decnumber | 125.6 | 125.9–127.1 | ✓ | decNumber-3.68 |
-| java | bigdecimal | 129.1 | 129.9–132.6 | ✓ | BigDecimal-JDK21.0.11 |
-| kotlin | bigdecimal | 130.8 | 131.3–133.7 | ✓ | BigDecimal-JDK21.0.11 |
+| zig | decimal128-zig | **16.8** | 16.9–17.4 | ✓ | 050beba |
+| c | decimal128-c | 17.2 | 17.6–17.6 | ✓ | 7ef7bf2 |
+| c | decimal128-c-synth | 17.4 | 17.6–17.6 | ✓ | 7ef7bf2 |
+| go | decimal128-go | 25.1 | 25.1–25.3 | ✓ | f172276 |
+| swift | decimal128-swift | 26.9 | 27.2–27.4 | ✓ | 583e333 |
+| c | decimal128-c-libbid | 29.6 | 30.8–30.9 | ✓ | 1fbd4d1 |
+| go | decimal128-go, string output | 32.8 | 33.1–33.4 | ✓ | f172276 |
+| csharp | decimal128-csharp | 34.3 | 34.4–35.1 | ✓ | 0b85bb9 |
+| kotlin | decimal128-kotlin | 40.4 | 41.1–42.2 | ✓ | bc61c75 |
+| java | decimal128-java | 40.5 | 40.6–41.5 | ✓ | aa087b4 |
+| csharp | decimal128-csharp, string output | 41.6 | 41.9–42.1 | ✓ | 0b85bb9 |
+| java | decimal128-java, string output | 48.6 | 48.8–50.1 | ✓ | aa087b4 |
+| kotlin | decimal128-kotlin, string output | 48.7 | 49.1–50.6 | ✓ | bc61c75 |
+| csharp | systemdecimal | 101.3 | 101.6–103.2 | ✓ | System.Decimal-.NET10.0.16 |
+| c | libbid | 113.9 | 115.9–118.3 | ✓ | Intel-RDFP-20U4 |
+| c | decnumber | 125.4 | 125.4–128.1 | ✓ | decNumber-3.68 |
+| java | bigdecimal | 131.3 | 131.6–133.3 | ✓ | BigDecimal-JDK21.0.11 |
+| kotlin | bigdecimal | 131.9 | 132.5–137.8 | ✓ | BigDecimal-JDK21.0.11 |
 
 #### telco — Intel i7-8650U
 
