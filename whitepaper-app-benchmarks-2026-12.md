@@ -363,6 +363,8 @@ Each table is one application on one machine, fastest first. **p10–p90** is th
 > ⚠ decimal128-kotlin, string output, nc: external clock 1,360.7 ns/rec = 2.16× the harness's value.
 > ⚠ java bigdecimal nc: external clock 5,931.2 ns/rec = 2.91× the harness's value.
 
+> java and kotlin: the harness runs untimed passes for 2 s before timing (§1.4). Without the warm-up, decimal128-java measured 12,984 ns on fed, decimal128-kotlin about 10,300 and Java BigDecimal 10,633; ca and nc moved by under 10%.
+
 #### tax_preparation — Intel i7-8650U
 
 | sub | lang | impl | compute ns/rec | p10–p90 | correct | version |
