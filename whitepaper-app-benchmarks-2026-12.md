@@ -59,7 +59,7 @@ The figure reported is **compute**: nanoseconds per record for the application's
 
 On 2026-12-20 every application was rerun on the M3 Pro in every language except math/decimal, whose figures are from the earlier run, after three changes. First, the ports' benchmark harnesses were brought closer to the C harnesses: where the C harness writes each value's digits into a byte buffer, the Go, C#, Java, Kotlin and Swift harnesses now do the same instead of building a `String` for every value. The string-building versions are kept and timed alongside as **decimal128-*lang*, string output** (§4.1). Second, the C# harnesses warm the loop for 500 ms before timing it, as the JVM harnesses already warm theirs; before, much of the C# tax_preparation time was the .NET runtime's unoptimized first tier. Third, tax_preparation's arrays of tax-form lines were sized to the lines each form uses: the UW-Madison C code declared 1,000 entries and zeroed all of them for every return inside the timed loop, a 16 KB memset that made up a third (nc) to nearly half (ca) of decimal128-c's time per return; it also read the clock for every return, for a date it never prints. Every language now declares and zeroes the same number of entries (fed 77, ca 49, nc 48), and the clock is read only when the date is printed. The i7-8650U tax_preparation figures come from the earlier code, which zeroed all 1,000 entries. Later the same day, decimal128-zig and decimal128-rust gained banking, euro_conversion, risk_management and tax_preparation, and decimal128-rust telco, each translated from the C harness; they and the C tax_preparation arms were run on the M3 Pro after the others.
 
-tax_preparation computes one return per form, so its compute figures come from short samples and are the least stable in the report. On the JVM, decimal128-java and decimal128-kotlin do not reach full optimization on tax fed within the run: their tax fed figures (about 13,000 and 10,000 ns) are several times their steady state (about 3,000 ns, measured in longer runs on the same machine), and BigDecimal's tax fed figure is not comparable with them either.
+tax_preparation computes one return per form, so its compute figures come from short samples and are the least stable in the report. On the JVM, the tax_preparation harnesses run the same passes untimed for two seconds before timing them: with one return per pass, the timed passes alone ended before the JIT compiler had optimized the fed form, and decimal128-java measured about 13,000 ns on fed instead of about 2,500. Java and Kotlin tax_preparation were rerun with that warm-up the same day; a five-second warm-up gives the same figures.
 
 ## 2. C: decimal128-c against the other C implementations
 
@@ -131,7 +131,7 @@ Go's built-in decimal128 is in two of the applications. Time in ns per record; t
 
 ## 4. Across languages (Apple M3 Pro)
 
-Compute time of each language's port (decimal128-c, decimal128-go, and so on), ns per record. Every language runs every application. For the JVM's tax fed figures, see §1.4.
+Compute time of each language's port (decimal128-c, decimal128-go, and so on), ns per record. Every language runs every application.
 
 On banking, decimal128-zig and decimal128-rust are about 40% faster than decimal128-c, though the work they do apart from text is about the same as C's. The C harness keeps UW-Madison's text handling: it builds messages with `sprintf` and transcript lines with a printf-style formatter, so a format string is parsed at run time on every call, which is about 260 of decimal128-c's 544 ns per record. Zig and Rust resolve their formatting when compiling. Go's `fmt.Sprintf` also parses at run time; C#, Java, Kotlin and Swift compile their string interpolation into appends but build a new string for each message.
 
@@ -141,13 +141,13 @@ On banking, decimal128-zig and decimal128-rust are about 40% faster than decimal
 | euro_conversion | 270.3 | 316.9 | 270.0 | 394.0 | 421.8 | 468.8 | 275.0 | 283.5 |
 | mortgagemath | 9,374.6 | 10,851.3 | 9,851.2 | 15,234.8 | 17,197.2 | 19,717.3 | 9,353.6 | 8,995.1 |
 | risk_management | 3,068.8 | 4,068.8 | 3,614.6 | 4,495.8 | 5,566.6 | 5,806.2 | 2,800.0 | 2,889.6 |
-| tax ca | 244.5 | 363.7 | 290.0 | 302.8 | 416.5 | 545.5 | 219.9 | 230.8 |
-| tax fed | 1,394.1 | 1,766.1 | 1,366.6 | 2,080.8 | 12,974.0 | 10,320.8 | 1,230.2 | 1,476.1 |
-| tax nc | 364.7 | 509.7 | 430.3 | 523.2 | 513.1 | 528.6 | 392.7 | 383.6 |
+| tax ca | 244.5 | 363.7 | 290.0 | 302.8 | 448.8 | 549.7 | 219.9 | 230.8 |
+| tax fed | 1,394.1 | 1,766.1 | 1,366.6 | 2,080.8 | 2,487.5 | 2,569.8 | 1,230.2 | 1,476.1 |
+| tax nc | 364.7 | 509.7 | 430.3 | 523.2 | 505.8 | 524.9 | 392.7 | 383.6 |
 | taxi_trips | 71.3 | 121.7 | 86.2 | 115.9 | 187.6 | 219.8 | 66.3 | 71.3 |
 | telco | 17.2 | 25.1 | 26.9 | 34.3 | 40.5 | 40.4 | 15.8 | 15.7 |
 
-Each language's own decimal type, relative to that language's decimal128 port (above 1× means the port is faster): Java BigDecimal is 3.14×–7.23× slower on the six workloads it runs other than tax fed, where neither has reached steady state (§1.4); on telco, Kotlin's BigDecimal is 3.26× slower and C#'s System.Decimal 2.95× slower. Swift Foundation's Decimal fails telco's check (it prints 57628.3 for 57628.30) and is not timed.
+Each language's own decimal type, relative to that language's decimal128 port (above 1× means the port is faster): Java BigDecimal is 2.90×–7.23× slower on the seven workloads it runs; on telco, Kotlin's BigDecimal is 3.26× slower and C#'s System.Decimal 2.95× slower. Swift Foundation's Decimal fails telco's check (it prints 57628.3 for 57628.30) and is not timed.
 
 ### 4.1 Values written into a buffer, or through strings
 
@@ -158,9 +158,9 @@ How much of each figure is output: each port's time when the harness writes valu
 | banking | – | 560.1 → 1,124.2 (2.01×) | – | – | – |
 | euro_conversion | 316.9 → 546.5 (1.72×) | 270.0 → 770.2 (2.85×) | 394.0 → 542.3 (1.38×) | 421.8 → 651.2 (1.54×) | 468.8 → 780.0 (1.66×) |
 | risk_management | 4,068.8 → 4,358.4 (1.07×) | – | – | 5,566.6 → 5,831.2 (1.05×) | 5,806.2 → 6,037.5 (1.04×) |
-| tax ca | – | – | 302.8 → 329.0 (1.09×) | 416.5 → 465.2 (1.12×) | 545.5 → 604.4 (1.11×) |
-| tax fed | – | – | 2,080.8 → 2,286.1 (1.10×) | 12,974.0 → 14,197.9 (1.09×) | 10,320.8 → 11,262.0 (1.09×) |
-| tax nc | – | – | 523.2 → 563.8 (1.08×) | 513.1 → 611.0 (1.19×) | 528.6 → 633.7 (1.20×) |
+| tax ca | – | – | 302.8 → 329.0 (1.09×) | 448.8 → 465.0 (1.04×) | 549.7 → 581.1 (1.06×) |
+| tax fed | – | – | 2,080.8 → 2,286.1 (1.10×) | 2,487.5 → 2,774.3 (1.12×) | 2,569.8 → 2,718.8 (1.06×) |
+| tax nc | – | – | 523.2 → 563.8 (1.08×) | 505.8 → 611.6 (1.21×) | 524.9 → 629.2 (1.20×) |
 | telco | 25.1 → 32.8 (1.31×) | – | 34.3 → 41.6 (1.21×) | 40.5 → 48.6 (1.20×) | 40.4 → 48.7 (1.21×) |
 
 ## Appendix: every result
@@ -313,13 +313,13 @@ Each table is one application on one machine, fastest first. **p10–p90** is th
 | ca | csharp | decimal128-csharp, string output | 329.0 | 331.3–346.5 | ✓ | 0b85bb9 |
 | ca | go | decimal128-go | 363.7 | 373.7–410.3 | ✓ | f172276 |
 | ca | c | decimal128-c-libbid | 402.5 | 426.3–459.0 | ✓ | 1fbd4d1 |
-| ca | java | decimal128-java | 416.5 ⚠ | 447.5–493.8 | ✓ | aa087b4 |
-| ca | java | decimal128-java, string output | 465.2 ⚠ | 500.4–579.0 | ✓ | aa087b4 |
-| ca | kotlin | decimal128-kotlin | 545.5 ⚠ | 580.0–936.0 | ✓ | bc61c75 |
-| ca | kotlin | decimal128-kotlin, string output | 604.4 ⚠ | 620.0–1,035.7 | ✓ | bc61c75 |
+| ca | java | decimal128-java | 448.8 ⚠ | 484.0–513.8 | ✓ | aa087b4 |
+| ca | java | decimal128-java, string output | 465.0 ⚠ | 500.9–587.4 | ✓ | aa087b4 |
+| ca | kotlin | decimal128-kotlin | 549.7 ⚠ | 591.3–611.1 | ✓ | bc61c75 |
+| ca | kotlin | decimal128-kotlin, string output | 581.1 ⚠ | 626.2–689.9 | ✓ | bc61c75 |
 | ca | c | decnumber | 701.3 | 705.7–767.5 | ✓ | decNumber-3.68 |
 | ca | c | libbid | 767.2 | 773.9–835.6 | ✓ | Intel-RDFP-20U4 |
-| ca | java | bigdecimal | 1,308.4 ⚠ | 1,525.4–1,810.6 | ✓ | BigDecimal-JDK21.0.11 |
+| ca | java | bigdecimal | 1,302.0 ⚠ | 1,604.1–1,860.7 | ✓ | BigDecimal-JDK21.0.11 |
 | fed | zig | decimal128-zig | **1,230.2** | 1,258.1–1,369.9 | ✓ | 050beba |
 | fed | swift | decimal128-swift | 1,366.6 | 1,456.1–1,483.7 | ✓ | 583e333 |
 | fed | c | decimal128-c | 1,394.1 | 1,412.0–1,517.9 | ✓ | 7ef7bf2 |
@@ -328,42 +328,40 @@ Each table is one application on one machine, fastest first. **p10–p90** is th
 | fed | csharp | decimal128-csharp | 2,080.8 | 2,094.4–2,125.9 | ✓ | 0b85bb9 |
 | fed | c | decimal128-c-libbid | 2,213.0 | 2,232.4–2,426.8 | ✓ | 1fbd4d1 |
 | fed | csharp | decimal128-csharp, string output | 2,286.1 | 2,313.0–2,358.3 | ✓ | 0b85bb9 |
+| fed | java | decimal128-java | 2,487.5 | 2,686.4–2,846.9 | ✓ | aa087b4 |
+| fed | kotlin | decimal128-kotlin | 2,569.8 | 2,776.1–2,907.5 | ✓ | bc61c75 |
+| fed | kotlin | decimal128-kotlin, string output | 2,718.8 | 2,990.8–3,183.8 | ✓ | bc61c75 |
+| fed | java | decimal128-java, string output | 2,774.3 | 3,024.3–3,277.9 | ✓ | aa087b4 |
 | fed | c | libbid | 3,402.3 | 3,421.0–3,748.6 | ✓ | Intel-RDFP-20U4 |
 | fed | c | decnumber | 4,351.4 | 4,375.0–4,713.8 | ✓ | decNumber-3.68 |
-| fed | kotlin | decimal128-kotlin | 10,320.8 ⚠ | 11,112.1–16,167.1 | ✓ | bc61c75 |
-| fed | java | bigdecimal | 10,633.4 ⚠ | 11,579.2–15,212.5 | ✓ | BigDecimal-JDK21.0.11 |
-| fed | kotlin | decimal128-kotlin, string output | 11,262.0 | 12,619.1–18,354.7 | ✓ | bc61c75 |
-| fed | java | decimal128-java | 12,974.0 | 13,510.4–14,687.5 | ✓ | aa087b4 |
-| fed | java | decimal128-java, string output | 14,197.9 | 14,739.6–16,284.4 | ✓ | aa087b4 |
+| fed | java | bigdecimal | 7,322.3 | 8,186.1–9,066.7 | ✓ | BigDecimal-JDK21.0.11 |
 | nc | c | decimal128-c | **364.7** | 392.6–407.3 | ✓ | 7ef7bf2 |
 | nc | rust | decimal128-rust | 383.6 | 413.4–418.6 | ✓ | da424d0 |
 | nc | zig | decimal128-zig | 392.7 | 421.7–437.0 | ✓ | 050beba |
 | nc | swift | decimal128-swift | 430.3 | 459.2–469.6 | ✓ | 583e333 |
+| nc | java | decimal128-java | 505.8 ⚠ | 549.4–581.9 | ✓ | aa087b4 |
 | nc | go | decimal128-go | 509.7 | 521.7–571.5 | ✓ | f172276 |
-| nc | java | decimal128-java | 513.1 ⚠ | 549.8–576.5 | ✓ | aa087b4 |
 | nc | csharp | decimal128-csharp | 523.2 | 526.1–531.4 | ✓ | 0b85bb9 |
-| nc | kotlin | decimal128-kotlin | 528.6 ⚠ | 569.4–619.0 | ✓ | bc61c75 |
+| nc | kotlin | decimal128-kotlin | 524.9 ⚠ | 563.1–609.7 | ✓ | bc61c75 |
 | nc | csharp | decimal128-csharp, string output | 563.8 | 566.5–580.0 | ✓ | 0b85bb9 |
-| nc | java | decimal128-java, string output | 611.0 ⚠ | 655.2–742.7 | ✓ | aa087b4 |
-| nc | kotlin | decimal128-kotlin, string output | 633.7 ⚠ | 685.4–900.7 | ✓ | bc61c75 |
+| nc | java | decimal128-java, string output | 611.6 ⚠ | 665.7–762.9 | ✓ | aa087b4 |
+| nc | kotlin | decimal128-kotlin, string output | 629.2 ⚠ | 704.7–803.6 | ✓ | bc61c75 |
 | nc | c | decimal128-c-libbid | 643.4 | 692.8–720.6 | ✓ | 1fbd4d1 |
 | nc | c | decnumber | 1,018.1 | 1,090.9–1,109.4 | ✓ | decNumber-3.68 |
 | nc | c | libbid | 1,328.3 | 1,340.0–1,389.4 | ✓ | Intel-RDFP-20U4 |
-| nc | java | bigdecimal | 2,107.8 ⚠ | 2,407.7–2,626.6 | ✓ | BigDecimal-JDK21.0.11 |
+| nc | java | bigdecimal | 2,036.2 ⚠ | 2,490.9–2,937.5 | ✓ | BigDecimal-JDK21.0.11 |
 
-> ⚠ decimal128-java ca: external clock 957.1 ns/rec = 2.30× the harness's value.
-> ⚠ decimal128-java, string output, ca: external clock 964.7 ns/rec = 2.07× the harness's value.
-> ⚠ decimal128-kotlin ca: external clock 1,085.0 ns/rec = 1.99× the harness's value.
-> ⚠ decimal128-kotlin, string output, ca: external clock 1,119.4 ns/rec = 1.85× the harness's value.
+> ⚠ decimal128-java ca: external clock 910.1 ns/rec = 2.03× the harness's value.
+> ⚠ decimal128-java, string output, ca: external clock 973.9 ns/rec = 2.09× the harness's value.
+> ⚠ decimal128-kotlin ca: external clock 1,072.4 ns/rec = 1.95× the harness's value.
+> ⚠ decimal128-kotlin, string output, ca: external clock 1,086.5 ns/rec = 1.87× the harness's value.
 > c libbid: libbid's string conversion includes the `bid_to_gda_string` re-layout into decNumber's string form, about 14–17% of this row's compute.
-> ⚠ java bigdecimal ca: external clock 2,115.2 ns/rec = 1.62× the harness's value.
-> ⚠ decimal128-kotlin fed: external clock 8,873.0 ns/rec = 0.86× the harness's value.
-> ⚠ java bigdecimal fed: external clock 8,981.9 ns/rec = 0.84× the harness's value.
-> ⚠ decimal128-java nc: external clock 1,182.2 ns/rec = 2.30× the harness's value.
-> ⚠ decimal128-kotlin nc: external clock 1,195.0 ns/rec = 2.26× the harness's value.
-> ⚠ decimal128-java, string output, nc: external clock 1,298.0 ns/rec = 2.12× the harness's value.
-> ⚠ decimal128-kotlin, string output, nc: external clock 1,352.1 ns/rec = 2.13× the harness's value.
-> ⚠ java bigdecimal nc: external clock 5,111.3 ns/rec = 2.42× the harness's value.
+> ⚠ java bigdecimal ca: external clock 1,994.2 ns/rec = 1.53× the harness's value.
+> ⚠ decimal128-java nc: external clock 1,180.6 ns/rec = 2.33× the harness's value.
+> ⚠ decimal128-kotlin nc: external clock 1,203.8 ns/rec = 2.29× the harness's value.
+> ⚠ decimal128-java, string output, nc: external clock 1,269.4 ns/rec = 2.08× the harness's value.
+> ⚠ decimal128-kotlin, string output, nc: external clock 1,360.7 ns/rec = 2.16× the harness's value.
+> ⚠ java bigdecimal nc: external clock 5,931.2 ns/rec = 2.91× the harness's value.
 
 #### tax_preparation — Intel i7-8650U
 
