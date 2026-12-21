@@ -145,9 +145,9 @@ On banking, decimal128-zig and decimal128-rust are about 40% faster than decimal
 | tax fed | 1,394.1 | 1,741.4 | 1,269.2 | 2,080.8 | 2,487.5 | 2,569.8 | 1,230.2 | 1,476.1 |
 | tax nc | 364.7 | 472.4 | 380.1 | 523.2 | 505.8 | 524.9 | 392.7 | 383.6 |
 | taxi_trips | 71.3 | 121.7 | 86.2 | 115.9 | 187.6 | 219.8 | 66.3 | 71.3 |
-| telco | 17.2 | 25.1 | 26.9 | 34.3 | 40.5 | 40.4 | 15.8 | 15.7 |
+| telco | 17.2 | 25.1 | 26.4 | 34.3 | 40.5 | 40.4 | 15.8 | 15.7 |
 
-Each language's own decimal type, relative to that language's decimal128 port (above 1× means the port is faster): Java BigDecimal is 2.90×–7.23× slower on the seven workloads it runs; on telco, Kotlin's BigDecimal is 3.26× slower and C#'s System.Decimal 2.95× slower. Swift Foundation's Decimal fails telco's check (it prints 57628.3 for 57628.30) and is not timed.
+Each language's own decimal type, relative to that language's decimal128 port (above 1× means the port is faster): Java BigDecimal is 2.90×–7.23× slower on the seven workloads it runs; on telco, Kotlin's BigDecimal is 3.26× slower and C#'s System.Decimal 2.95× slower. Swift Foundation's Decimal is 108.7× slower on telco. Foundation's Decimal is not an IEEE 754 decimal type: it drops trailing zeros, storing 57628.30 as 57628.3, so it cannot remember that an amount has two decimal places. Its telco harness therefore tells the formatter that amounts are in cents, and the formatter pads the zeros back, as a Swift program formatting money with Decimal would; the decimal128 ports need no such help, because their values keep their quantum. Foundation's figure includes that padding.
 
 ### 4.1 Values written into a buffer, or through strings
 
@@ -428,7 +428,7 @@ Each table is one application on one machine, fastest first. **p10–p90** is th
 | c | decimal128-c | 17.2 | 17.6–17.6 | ✓ | 7ef7bf2 |
 | c | decimal128-c-synth | 17.4 | 17.6–17.6 | ✓ | 7ef7bf2 |
 | go | decimal128-go | 25.1 | 25.1–25.3 | ✓ | f172276 |
-| swift | decimal128-swift | 26.9 | 27.2–27.4 | ✓ | 583e333 |
+| swift | decimal128-swift | 26.4 | 27.0–27.4 | ✓ | 583e333 |
 | c | decimal128-c-libbid | 29.6 | 30.8–30.9 | ✓ | 1fbd4d1 |
 | go | decimal128-go, string output | 32.8 | 33.1–33.4 | ✓ | f172276 |
 | csharp | decimal128-csharp | 34.3 | 34.4–35.1 | ✓ | 0b85bb9 |
@@ -442,6 +442,9 @@ Each table is one application on one machine, fastest first. **p10–p90** is th
 | c | decnumber | 125.4 | 125.4–128.1 | ✓ | decNumber-3.68 |
 | java | bigdecimal | 131.3 | 131.6–133.3 | ✓ | BigDecimal-JDK21.0.11 |
 | kotlin | bigdecimal | 131.9 | 132.5–137.8 | ✓ | BigDecimal-JDK21.0.11 |
+| swift | foundation | 2,869.0 | 2,892.6–2,945.3 | ✓ | Foundation-Version 26.6.2 (Build 25G83) |
+
+> swift foundation: Foundation's Decimal drops trailing zeros, so the harness tells its formatter that amounts have two decimal places and it pads the zeros back (§4); the time includes that padding.
 
 #### telco — Intel i7-8650U
 
