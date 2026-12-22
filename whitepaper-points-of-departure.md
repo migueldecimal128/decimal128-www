@@ -26,7 +26,7 @@ Entries are listed in order of priority. Identifiers are permanent: a new entry 
 |----|-------|--------|--------|--------------|
 | [D-1](#d-1) | Computation in decimal128 only | open | 2026-12-11 | 2026-12-12 |
 | [D-2](#d-2) | Operation names: IEEE 754 vs package math | open | 2026-12-11 | 2026-12-11 |
-| [D-3](#d-3) | Canonical text form: General Decimal Arithmetic vs float64 `%g` | open | 2026-12-12 | 2026-12-21 |
+| [D-3](#d-3) | Canonical text form: General Decimal Arithmetic vs float64 `%g` | open | 2026-12-12 | 2026-12-22 |
 
 ---
 
@@ -96,7 +96,7 @@ Storage size alone does not need a second arithmetic type. IEEE 754-2019 separat
 <a id="d-3"></a>
 ## D-3. Canonical text form: General Decimal Arithmetic vs float64 `%g`
 
-**Status:** open · raised 2026-12-12 · last revised 2026-12-21
+**Status:** open · raised 2026-12-12 · last revised 2026-12-22
 
 **Proposal position:** the canonical text form of a decimal (`%v`, and `strconv`'s `'g'` format at precision −1) follows float64's shortest `%g` form: every coefficient digit is kept, but exponential notation is used when the adjusted exponent is below −4 or at least 6, or when the exponent is positive; the exponent has at least two digits (`1e-05`); the special values are `+Inf`, `-Inf` and `NaN`.
 
@@ -129,6 +129,8 @@ The split is the C standard's, not only libdfp's. C23 [6] (7.23.6.1) adds the le
 
 That rule is where the proposal's form comes from. For `%g`, C23 says: "Let P equal the precision if nonzero, 6 if the precision is omitted, or 1 if the precision is zero. Then, if a conversion with style E would have an exponent of X: if P > X ≥ −4, the conversion is with style f (or F) and precision P − (X + 1). otherwise, the conversion is with style e (or E) and precision P − 1." Trailing zeros are then removed. The default of 6 sets both how many digits are kept and the exponent at which the notation switches, so the double 1234567.0 prints as `1.23457e+06`. Go's `%g`, and `'g'` at precision −1, replace the six digits with the shortest digits that read back as the same value but keep the switch at an exponent of 6 (`1.234567e+06`). The proposal's form keeps that switch for decimals.
 
+A pull request against the proposal's implementation, opened 2026-12-22 as a draft [7], adds C23's form to Go without changing the canonical form: the formats `'a'` and `'A'` to `strconv.FormatDecimal` and `AppendDecimal`, and the verbs `%a` and `%A` to `fmt`, which write the General Decimal Arithmetic to-scientific-string (`'A'` with "E", `'a'` with "e", as C23's `a` does). A precision P rounds to P significant digits first, as C23 does, and the special values are the specification's (`Infinity`, `-NaN`, `sNaN42`) rather than C's. `%v` and `'g'` are unchanged. It passes the specification's to-scientific-string examples and a model written from the specification's and C23's text on 200,000 random values, on darwin/arm64 and on POWER9 with hardware DFP.
+
 **Cost of each choice:** *To be written.*
 
 **What would resolve it:** *To be written.*
@@ -148,5 +150,7 @@ That rule is where the proposal's form comes from. For `%g`, C23 says: "Let P eq
 [5] go-decimal128-app-benchmark, results/DECIMAL64.md. https://github.com/migueldecimal128/go-decimal128-app-benchmark/blob/main/results/DECIMAL64.md
 
 [6] ISO/IEC JTC1/SC22/WG14. *Programming languages — C*, ISO/IEC 9899:2024, working draft N3220. Cited: 7.23.6.1. https://www.open-std.org/jtc1/sc22/wg14/www/docs/n3220.pdf
+
+[7] marcelocantos/go pull request #16, "fmt, strconv: %a and %A, a decimal exactly as stored", draft, 2026-12-22. https://github.com/marcelocantos/go/pull/16
 
 </div>
