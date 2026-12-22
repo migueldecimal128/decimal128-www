@@ -26,7 +26,7 @@ Entries are listed in order of priority. Identifiers are permanent: a new entry 
 |----|-------|--------|--------|--------------|
 | [D-1](#d-1) | Computation in decimal128 only | open | 2026-12-11 | 2026-12-12 |
 | [D-2](#d-2) | Operation names: IEEE 754 vs package math | open | 2026-12-11 | 2026-12-11 |
-| [D-3](#d-3) | Canonical text form: General Decimal Arithmetic vs float64 `%g` | open | 2026-12-12 | 2026-12-12 |
+| [D-3](#d-3) | Canonical text form: General Decimal Arithmetic vs float64 `%g` | open | 2026-12-12 | 2026-12-21 |
 
 ---
 
@@ -96,7 +96,7 @@ Storage size alone does not need a second arithmetic type. IEEE 754-2019 separat
 <a id="d-3"></a>
 ## D-3. Canonical text form: General Decimal Arithmetic vs float64 `%g`
 
-**Status:** open · raised 2026-12-12 · last revised 2026-12-12
+**Status:** open · raised 2026-12-12 · last revised 2026-12-21
 
 **Proposal position:** the canonical text form of a decimal (`%v`, and `strconv`'s `'g'` format at precision −1) follows float64's shortest `%g` form: every coefficient digit is kept, but exponential notation is used when the adjusted exponent is below −4 or at least 6, or when the exponent is positive; the exponent has at least two digits (`1e-05`); the special values are `+Inf`, `-Inf` and `NaN`.
 
@@ -125,6 +125,10 @@ Storage size alone does not need a second arithmetic type. IEEE 754-2019 separat
 
 Over all 21 finite values tested, `%DDA` gave exactly the General Decimal Arithmetic to-scientific-string, and `%DDa` the same text with a lower-case `e`; they differ from it only in the special values, which follow C (no NaN sign or payload). `%DDg` is float's `%g`: precision 6, trailing zeros removed, so it does not keep the quantum. With an explicit precision, `%.3DDa` of 1.2345 gave `1.23`.
 
+The split is the C standard's, not only libdfp's. C23 [6] (7.23.6.1) adds the length modifiers `H`, `D` and `DD`, which apply the `a`, `A`, `e`, `E`, `f`, `F`, `g` and `G` conversions to `_Decimal32`, `_Decimal64` and `_Decimal128` arguments, but gives a decimal rule only under `a` and `A`. With no precision, for a value (s, c, q) whose coefficient c has n significant digits: "if −(n + 5) ≤ q ≤ 0, use style f (or style F in the case of an A conversion specifier) with formatting precision equal to −q", otherwise style e with formatting precision n − 1, and "the exponent is always expressed with the minimum number of digits required to represent its value". The condition −(n + 5) ≤ q ≤ 0 is the General Decimal Arithmetic condition: exponent at most 0, adjusted exponent at least −6. A precision P below the type's precision first rounds the value to P digits in the current rounding direction for decimal operations, then applies the same rule. The `e`, `f` and `g` texts have no decimal paragraph, so `%DDg` takes binary `%g`'s rule.
+
+That rule is where the proposal's form comes from. For `%g`, C23 says: "Let P equal the precision if nonzero, 6 if the precision is omitted, or 1 if the precision is zero. Then, if a conversion with style E would have an exponent of X: if P > X ≥ −4, the conversion is with style f (or F) and precision P − (X + 1). otherwise, the conversion is with style e (or E) and precision P − 1." Trailing zeros are then removed. The default of 6 sets both how many digits are kept and the exponent at which the notation switches, so the double 1234567.0 prints as `1.23457e+06`. Go's `%g`, and `'g'` at precision −1, replace the six digits with the shortest digits that read back as the same value but keep the switch at an exponent of 6 (`1.234567e+06`). The proposal's form keeps that switch for decimals.
+
 **Cost of each choice:** *To be written.*
 
 **What would resolve it:** *To be written.*
@@ -142,5 +146,7 @@ Over all 21 finite values tested, `%DDA` gave exactly the General Decimal Arithm
 [4] go-decimal-proposal issue #48, "decimal64 vs decimal128: application benchmark measurements for design decision 6", 2026-11-23. https://github.com/marcelocantos/go-decimal-proposal/issues/48
 
 [5] go-decimal128-app-benchmark, results/DECIMAL64.md. https://github.com/migueldecimal128/go-decimal128-app-benchmark/blob/main/results/DECIMAL64.md
+
+[6] ISO/IEC JTC1/SC22/WG14. *Programming languages — C*, ISO/IEC 9899:2024, working draft N3220. Cited: 7.23.6.1. https://www.open-std.org/jtc1/sc22/wg14/www/docs/n3220.pdf
 
 </div>
