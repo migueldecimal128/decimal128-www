@@ -88,8 +88,7 @@ CD-ROM databases, Miguel joined Ziff Communications as VP Technology
 for the Computer Library Division. He then founded InterActive
 WorkPlace, a sales force information system that was acquired by
 Siebel Systems. Miguel later worked with Scalent Systems as Senior
-Member, Technical Staff. Scalent was later acquired by Dell to become
-the cornerstone of their data center automation suite.
+Member, Technical Staff. Scalent was later acquired by Dell.
 
 In more recent years, Miguel focused his time on data warehousing,
 applying Big Data technologies to solve traditional business data
