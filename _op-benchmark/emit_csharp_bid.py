@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 MiguelDecimal128
+# SPDX-License-Identifier: MIT
+
 """csharp-bid emit — the BID-representation C# arm (decimal128-csharp-bid).
 Runs the repo's SweptBench under the .NET 11 runtime, one BDN process per cell, and
 REWRITES results.csharp-bid.<arch>.jsonl with the d128 cells AND the SysD128_ peer

@@ -1,4 +1,7 @@
 #!/bin/bash
+# SPDX-FileCopyrightText: 2026 MiguelDecimal128
+# SPDX-License-Identifier: MIT
+
 # =============================================================================
 #  update_benchmark_stores.sh  —  STAGE A: run the benchmarks, update the store.
 # =============================================================================

@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 MiguelDecimal128
+# SPDX-License-Identifier: MIT
+
 """Three-implementation benchmark tables for the .NET 11 GA review edition
 (SDK 11.0.100, runtime 11.0.0, build rtm.26529.118).
 

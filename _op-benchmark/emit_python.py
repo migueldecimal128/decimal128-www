@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 MiguelDecimal128
+# SPDX-License-Identifier: MIT
+
 """Phase 4 — python emit. Run decimal128-python benchmark/swept_bench.py 4×
 (SWEPT_PROFILE = P-gen/P-fin/P-max/FMA, SWEPT_JSONL=1) in the repo venv, collect
 the store-shaped JSON lines it prints, and REWRITE results.python.jsonl (python

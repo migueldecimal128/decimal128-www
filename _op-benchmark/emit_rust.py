@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 MiguelDecimal128
+# SPDX-License-Identifier: MIT
+
 """Phase 3 — rust emit. Build + run decimal128-rust benches/swept.rs 4×
 (SWEPT_PROFILE = P-gen/P-fin/P-max/FMA, SWEPT_JSONL=1), collect the store-shaped
 JSON lines it prints, and REWRITE results.rust.jsonl (rust arm: d128 + rust_decimal

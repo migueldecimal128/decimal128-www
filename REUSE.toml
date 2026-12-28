@@ -1,0 +1,18 @@
+version = 1
+
+# Prose, images and benchmark data: CC BY 4.0. The last matching annotation
+# wins, so the code entry below takes precedence over this one.
+[[annotations]]
+path = "**"
+precedence = "closest"
+SPDX-FileCopyrightText = "2026 MiguelDecimal128"
+SPDX-License-Identifier = "CC-BY-4.0"
+
+# Code: the site's layout, scripts and styles, its build and CI files, and the
+# benchmark tooling (whose scripts also carry their own headers). The FAQ text
+# in _data/faqs.yml is prose and stays CC BY 4.0.
+[[annotations]]
+path = ["_layouts/**", "js/**", "css/**", "_config.yml", ".github/**", ".gitignore", "_op-benchmark/**/*.py", "_op-benchmark/**/*.sh", "REUSE.toml"]
+precedence = "closest"
+SPDX-FileCopyrightText = "2026 MiguelDecimal128"
+SPDX-License-Identifier = "MIT"

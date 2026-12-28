@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 MiguelDecimal128
+# SPDX-License-Identifier: MIT
+
 """Phase 3 — zig emit (d128-only). Build + run decimal128-zig bench/swept.zig 4×
 (SWEPT_PROFILE, SWEPT_JSONL=1), collect the store-shaped JSON lines (zig prints via
 std.debug.print → stderr), and REWRITE results.zig.jsonl. Mints run Rzgsw2.

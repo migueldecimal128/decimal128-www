@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 MiguelDecimal128
+# SPDX-License-Identifier: MIT
+
 """Four-implementation benchmark tables for the .NET 11 *preview 7* review.
 
 DELIBERATELY STANDALONE — this does NOT import gen_bench.py, and that is the point.

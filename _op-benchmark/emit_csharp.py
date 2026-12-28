@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 MiguelDecimal128
+# SPDX-License-Identifier: MIT
+
 """Phase 3 — csharp emit. Run decimal128-csharp SweptBench 4× under the .NET 11
 runtime via `dotnet run -c Release -- swept` (SWEPT_PROFILE), read the BenchmarkDotNet
 JSON report, and REWRITE results.csharp.jsonl with ALL THREE arms the net11 swept

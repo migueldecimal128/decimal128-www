@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 MiguelDecimal128
+# SPDX-License-Identifier: MIT
+
 """Generate the benchmark pipe-tables from the JSONL store.
 
 Source of truth = the store in this directory:

@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 MiguelDecimal128
+# SPDX-License-Identifier: MIT
+
 """Phase 2 — C reference emitter.
 
 Runs the decimal128-c Google Benchmark suite 3x (SWEPT_PROFILE = P-gen / P-fin / P-max),

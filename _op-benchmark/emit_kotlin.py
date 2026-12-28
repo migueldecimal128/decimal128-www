@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 MiguelDecimal128
+# SPDX-License-Identifier: MIT
+
 """Phase 3 — kotlin emit. Run decimal128-kotlin :core:jvmTest SweptBenchTest 4×
 via Gradle (SWEPT_PROFILE, SWEPT_JSONL_OUT=<file> since test stdout is buffered,
 --rerun-tasks to defeat test caching, --no-daemon so env propagates), read the

@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 MiguelDecimal128
+# SPDX-License-Identifier: MIT
+
 """Four-implementation benchmark tables for the .NET 11 preview 7 DAILY BUILD
 26376.106 review edition (SDK 11.0.100-preview.7.26376.106).
 

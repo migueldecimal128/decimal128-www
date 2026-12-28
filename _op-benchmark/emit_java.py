@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 MiguelDecimal128
+# SPDX-License-Identifier: MIT
+
 """Phase 3 — java emit. Run decimal128-java :benchmark SweptBench 4× via Gradle
 (SWEPT_PROFILE, SWEPT_JSONL=1, --no-daemon so env propagates), collect the
 store-shaped JSON lines, and REWRITE results.java.jsonl. Two d128 records per cell

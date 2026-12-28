@@ -1,4 +1,7 @@
 #!/bin/bash
+# SPDX-FileCopyrightText: 2026 MiguelDecimal128
+# SPDX-License-Identifier: MIT
+
 # =============================================================================
 #  splice_benchmark_reports.sh  —  STAGE B: regenerate reports from the store.
 # =============================================================================

@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 MiguelDecimal128
+# SPDX-License-Identifier: MIT
+
 """§4.1 prototype: source data -> JSONL store -> generator reads store -> markdown.
 Demonstrates: ratios computed (not stored), one d128 record feeds BOTH the compact
 matrix and the relational 'ours' column (dedup), notes driven by the impl registry."""

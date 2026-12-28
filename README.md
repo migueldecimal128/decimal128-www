@@ -85,3 +85,10 @@ Then open `http://localhost:4000/` in a browser.
 Optional: if you want a custom domain, add a `CNAME` file with your domain
 name at the repository root and configure DNS as described in GitHub's
 "Managing a custom domain for your GitHub Pages site" documentation.
+
+## License
+
+The prose, images and benchmark data are licensed under
+[CC BY 4.0](LICENSES/CC-BY-4.0.txt); the code (layouts, scripts, styles and the
+benchmark tooling) under the [MIT License](LICENSES/MIT.txt). `REUSE.toml` says
+which applies to each file.

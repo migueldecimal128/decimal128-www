@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 MiguelDecimal128
+# SPDX-License-Identifier: MIT
+
 """Phase 3 — go emit (d128-only). Runs `go test -bench=^BenchmarkSwept$` 4×
 (SWEPT_PROFILE = P-gen/P-fin/P-max/FMA), parses the `BenchmarkSwept/<op>/<band>`
 ns/op lines, and REWRITES results.go.jsonl. The swept_bench_test.go harness uses

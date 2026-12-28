@@ -10,3 +10,5 @@ exclude:
   - README.md
   - .gitignore
   - .claude
+  - LICENSES
+  - REUSE.toml

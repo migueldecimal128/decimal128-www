@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 MiguelDecimal128
+# SPDX-License-Identifier: MIT
+
 """Phase 3 — swift emit. Build + run decimal128-swift Decimal128Swept 4×
 (SWEPT_PROFILE, SWEPT_JSONL=1), collect the store-shaped JSON lines, and REWRITE
 results.swift.jsonl (d128 + Foundation.Decimal peer where representable).
