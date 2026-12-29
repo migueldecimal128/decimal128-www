@@ -8,17 +8,18 @@ JSON report, and REWRITE results.csharp.jsonl with ALL THREE arms the net11 swep
 emits: d128 (the port), System.Decimal (SysDec_ prefix, 28-digit idiom peer), and
 System.Numerics.Decimal128 (SysD128_ prefix, the .NET 11 conformant 34-digit BID peer).
 NOTE: BDN numbers are the **Median** of 15 iterations — the cross-port estimator.
-Needs the .NET 11 preview SDK (System.Numerics.Decimal128 is net11-only); the port is
-compiled net10.0 and JIT'd by net11. Mints run Rcs11.
+Needs the .NET 11 SDK (System.Numerics.Decimal128 is net11-only); the port is
+compiled net11.0. Mints run Rcs11.
 
 Usage: emit_csharp.py [--proj <Decimal128.Benchmarks.Net11 dir>] [--run-id Rcs11]
                       [--profiles P-gen,P-fin,P-max,FMA] [--cells <regex>] [--note <text>]
-       DOTNET11=/path/to/dotnet   net11 SDK (default ~/dotnet/current/dotnet)
+       DOTNET11=/path/to/dotnet   net11 SDK (default: the dotnet on PATH)
 """
 # CONTRACT (store-only stage): this emitter writes ONLY the JSONL store
 # (results.*.jsonl / runs.*.jsonl). It never writes a report page (*.md) and
 # never imports or invokes gen_bench. Splicing reports is a separate stage
 # (splice_benchmark_reports.sh / gen_bench.py). See ArchSplitStoreWorkOrder.md.
+import shutil
 import json, os, sys, subprocess, glob, collections, re
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -116,15 +117,13 @@ def main():
         if x == "--note": note = a[i+1]
 
     # System.Numerics.Decimal128 is net11-only, and BDN 0.15.8 cannot target the net11.0
-    # moniker out-of-process, so the swept run uses the pinned net11 preview SDK (the same
-    # one benchmark/.../run.sh uses). Override with DOTNET11=/path/to/dotnet.
-    dotnet = os.environ.get("DOTNET11", os.path.expanduser("~/dotnet/current/dotnet"))
+    # moniker out-of-process, so the swept run uses the InProcess toolchain under a .NET 11
+    # SDK: the dotnet on PATH, or DOTNET11=/path/to/dotnet.
+    dotnet = os.environ.get("DOTNET11") or shutil.which("dotnet") or ""
+    dotnet = os.path.realpath(dotnet) if dotnet else dotnet
     if not (os.path.isfile(dotnet) and os.access(dotnet, os.X_OK)):
-        sys.exit(f"error: .NET 11 SDK not found at {dotnet}\n"
-                 "  install:  dotnet-install.sh --channel 11.0 --quality daily "
-                 "--install-dir $HOME/dotnet/11.0-preview\n"
-                 "  then:     ln -snf 11.0-preview $HOME/dotnet/current\n"
-                 "  or point DOTNET11 at a net11 SDK dotnet binary.")
+        sys.exit("error: no dotnet found; put a .NET 11 SDK on PATH "
+                 "or point DOTNET11 at its dotnet binary.")
     dotnet_root = os.path.dirname(dotnet)
     sdk_ver = _dotnet_version(dotnet)
     print(f"using .NET SDK {sdk_ver} ({dotnet})", flush=True)
@@ -211,7 +210,7 @@ def main():
                  "os_toolchain": f"{_os_desc()}; .NET SDK {sdk_ver}.",
                  "engine": "SweptBench.cs (BenchmarkDotNet InProcess Throughput, warmup 4 / iter 15; ONE PROCESS PER CELL — tier-1/dynamic-PGO code is per-process and training-order-dependent, so each cell runs in a fresh process trained on its own workload; "
                            "_tte Add/Sub/Mul/Quo), executed on the .NET 11 runtime (System.Numerics.Decimal128 is "
-                           "net11-only; port compiled net10.0, JIT'd by net11 — InProcess toolchain as BDN 0.15.8 "
+                           "net11-only; port compiled net11.0 — InProcess toolchain as BDN 0.15.8 "
                            "lacks the net11.0 moniker). Each op routes one operand through a non-inlined Opaque() "
                            "barrier (matches swift opaque()/rust black_box) so branch-free fast paths (mul CP, div ET) "
                            "can't free-pipeline. Numbers are the BDN **Median** of the 15 iterations — the cross-port "
