@@ -1,0 +1,394 @@
+\documentclass[11pt,letterpaper]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,booktabs}
+\usepackage[hyphens]{url}
+\usepackage[hidelinks]{hyperref}
+\setlength{\emergencystretch}{2em}
+\title{UBD: A Software-Oriented Encoding for\\IEEE 754 Decimal128 Arithmetic}
+\author{Michael T. Howard (MiguelDecimal128)}
+\date{December 2026}
+\begin{document}
+\maketitle
+\begin{abstract}
+Unpacked Binary Decimal (UBD) is a 128-bit in-memory encoding for IEEE 754 decimal128. It simplifies software decoding in two independent ways. First, every infinity and NaN carries a coefficient field larger than any finite coefficient. An arithmetic path that already requires sufficiently small input coefficients therefore excludes all non-finite operands without an explicit finiteness test. Second, one arithmetic shift recovers the unbiased quantum exponent independently of the mask that extracts the upper coefficient bits. Both properties hold while preserving the full range of finite representations and 33-digit NaN payloads. We derive the conditions under which coefficient tests replace operand classification and compare UBD with canonical BID128. In a 64-bit coefficient addition path, eliminating the explicit check saves three to five instructions across four processor architectures, even though neither implementation unbiases an exponent.
+\end{abstract}
+\section{Introduction}
+A software decimal routine often asks two questions before selecting an arithmetic path. Are the operands finite? Are their coefficients small enough for the available integer instructions? The representation determines whether the first question requires any work beyond answering the second.
+
+IEEE 754-2019 defines two encodings for the decimal128 interchange format, Densely Packed Decimal (DPD) and Binary Integer Decimal (BID) [1, \S{}3.5.2]. An implementation may use a different encoding in memory. Section 5.5.2 requires operations to convert between the implementation's decimal format and both encodings. This separation allows software to choose a layout for arithmetic while preserving interoperability with DPD and BID.
+
+Unpacked Binary Decimal (UBD) [2] places the sign bit of the 14-bit quantum exponent in the sign position of the processor's 64-bit register. A single arithmetic right shift then extracts and sign-extends the exponent. The 34-digit coefficient occupies the low 113 bits. This leaves bit 113 for the sign of the decimal value.
+
+\textbf{Eliminating a test.} The coefficient field has more bit patterns than there are 34-digit coefficients. UBD assigns every infinity and NaN a pattern above the finite limit. For example, a routine that checks whether two coefficients fit in 64 bits has already established that both operands are finite. It can proceed without inspecting either exponent or decoding either operand's class. Even canonical BID128 lacks this implication because the low 113 bits of infinity are zero.
+
+\textbf{Simplifying field access.} Canonical finite BID128 and UBD expose the same contiguous binary coefficient. UBD places the signed, unbiased exponent at the top of the word, so an arithmetic shift recovers it directly. This benefit applies even when the caller already knows the operands are finite. Conversely, eliminating the finiteness test helps even when the caller never extracts a numerical exponent.
+
+
+\section{Decimal128 and the comparison baseline}
+\subsection{Values, representations and encodings}
+A finite decimal128 representation is a triple (s, C, q) with value ($-$1)$^{s}$ $\times$ C $\times$ 10$^{q}$. The sign s is zero or one, the integer coefficient satisfies 0 $\leq$ C $<$ 10$^{34}$, and the quantum exponent satisfies $-$6176 $\leq$ q $\leq$ 6111 [1, \S{}\S{}3.5, 5.4.1]. For example, (0, 100, $-$2) and (0, 1, 0) have equal numerical value, but their quanta differ. UBD preserves both triples. It also preserves the sign and exponent when C = 0.
+
+The quantum exponent is significant because it influences the preferred exponent of arithmetic results. Addition prefers the smaller operand exponent, whereas multiplication prefers the sum of the exponents. When an exact result fits at the preferred exponent, the routines below can return that representation directly. All other cases are handled by a general routine that addresses non-finite operands, rounding, and exception signaling.
+
+\subsection{Interchange representations}
+Densely Packed Decimal (DPD) encodes groups of three decimal digits in ten-bit \emph{declets} [3]. A 34-digit decimal128 coefficient comprises a leading digit and eleven 3-digit declets. This grouping can speed conversion both to and from text. A formatter can map each declet directly to three characters, and a parser can encode each group independently. Arithmetic on a single binary integer, by contrast, requires combining the groups into that integer.
+
+BID stores the coefficient in binary. Cornea et al. describe software arithmetic built on this property [4]. For canonical finite BID128, all coefficients fit in 113 bits because 10$^{34}$ $<$ 2$^{113}$. The low 113 bits therefore hold C directly. Bits 126 through 113 hold q + 6176, and bit 127 holds s. Coefficient access costs the same mask as in UBD.
+
+Arbitrary BID128 input requires more care. After excluding infinities and NaNs, a decoder distinguishes two cases [1, \S{}3.5.2]. When the steering bits are 11, the alternative layout implies a coefficient of at least 2$^{113}$. Its effective coefficient is zero, and its exponent comes from bits 124 through 111. Otherwise, the ordinary layout applies, but a stored coefficient of at least 10$^{34}$ also denotes zero. Both cases preserve the sign and the decoded exponent. Intel's BID code illustrates both checks [5].
+
+\subsection{Comparing the same task}
+An implementation can canonicalize finite BID128 inputs once at the boundary by converting oversized coefficients to zero while preserving the sign and quantum exponent. The table compares recovery of the binary coefficient and unbiased exponent for canonical finite inputs.
+
+\begin{center}\footnotesize\setlength{\tabcolsep}{4pt}\begin{tabular}{lll}\toprule
+\textbf{Format} & \textbf{Binary coefficient} & \textbf{Quantum exponent} \\
+\midrule
+DPD128 & Reconstruct from decimal groups & Decode leading bits and remove bias \\
+BID128 & Mask the high word & Extract field and remove bias \\
+UBD & Mask the high word & Arithmetic shift \\
+\bottomrule
+\end{tabular}\end{center}
+
+For known finite, canonical inputs, UBD and BID128 use the same coefficient mask. Both can test exponent equality without removing a bias. Recovering q itself is different. BID128 must isolate the field below the sign and subtract 6176. UBD uses one arithmetic shift. The unrestricted BID128 decoder must also handle the two noncanonical cases above.
+
+\section{The UBD representation}
+Number bits from zero at the least significant end. Let $h$ and $\ell$ be the high and low 64-bit words, respectively. The layout specifies bit significance independently of byte order. A finite word consists of the following fields.
+
+\begin{center}\footnotesize\setlength{\tabcolsep}{4pt}\begin{tabular}{lll}\toprule
+\textbf{Bits} & \textbf{Width} & \textbf{Contents} \\
+\midrule
+127--114 & 14 & Signed quantum exponent q in two's complement \\
+113 & 1 & Sign s of the decimal value (1 for negative) \\
+112--0 & 113 & Unsigned integer coefficient C \\
+\bottomrule
+\end{tabular}\end{center}
+
+Bit 127 is bit 63 of $h$. An arithmetic right shift of $h$ by 50 therefore replicates the sign bit of q. The decimal value's sign occupies bit 49 of $h$ and shifts out. Independently, H = $h$ AND (2$^{49}$ $-$ 1) gives the upper coefficient bits, so C = H $\times$ 2$^{64}$ + $\ell$. To pack a finite value, concatenate the low 14 bits of q, the sign s and the coefficient using unsigned shifts.
+
+\textbf{Zero initialization.} In the UBD encoding, the all-zero bit pattern represents +0E+0. In both BID128 and DPD128 the stored exponent is biased by 6176, so the same bits represent +0E$-$6176. Both zeros have the same numerical value, but their exponents can affect subsequent arithmetic.
+
+When a runtime zeroes the storage for an array of UBD values, every element starts at +0E+0 without a separate initialization pass. Adding 1.23 to an accumulator initialized to +0E+0 gives 1.23. Starting at +0E$-$6176 gives the same value with 31 trailing zeros (exponent $-$33). Addition prefers the smaller exponent, subject to the 34-digit precision limit.
+
+\textbf{Unsigned integers.} For s = 0 and q = 0, the 128-bit word is the unsigned integer C. To convert any unsigned 64-bit integer, place it in the low word and set the high word to zero.
+
+\subsection{Two markers for each special value}
+Let E be the unsigned top 14 bits and B = 31 $\times$ 2$^{108}$. The following table specifies all valid special encodings, with either sign. For a NaN payload P in [0, 10$^{33}$), write P = a $\times$ 2$^{108}$ + b with 0 $\leq$ b $<$ 2$^{108}$.
+
+\begin{center}\footnotesize\setlength{\tabcolsep}{4pt}\begin{tabular}{llll}\toprule
+\textbf{Class} & \textbf{E} & \textbf{Coefficient field} & \textbf{Top six bits} \\
+\midrule
+Infinity & 7168 & B & 011100 \\
+Quiet NaN & 7680 + a & B + b & 011110 \\
+Signaling NaN & 7936 + a & B + b & 011111 \\
+\bottomrule
+\end{tabular}\end{center}
+
+These oversized coefficient fields encode valid UBD specials. In contrast, a noncanonical finite BID128 coefficient denotes zero.
+
+\textbf{Proposition 1.} The encoding is injective on finite triples, signed infinities and signed NaNs distinguished by kind and payload.
+
+\textbf{Proof.} The three finite fields are disjoint and each has sufficient width. Finite nonnegative exponents end at 6111, and negative exponents have E $\geq$ 10208. All special tags lie strictly between those ranges. Their top six bits distinguish the classes. Since 10$^{33}$ $<$ 2$^{110}$, a fits in two bits. The low two bits of E recover a, and the low 108 bits of the coefficient field recover b. In every class bit 113 preserves the sign. These inverse operations recover every input uniquely.
+
+Independently, B $>$ 10$^{34}$ $-$ 1, so every special coefficient exceeds every finite one. The top nibble of a valid word is 7 exactly for special values. These tests classify valid words only. Unassigned bit patterns, including out-of-range payloads, are outside the internal format. A raw-word constructor must validate them or restrict its inputs to trusted producers.
+
+\section{Decoding only the fields an operation needs}
+\subsection{Independent field access}
+Let ASR denote arithmetic right shift and LSR logical right shift on a 64-bit word. For a finite input the following expressions recover the fields. The first three read the same high word $h$. None consumes the result of another.
+
+{\footnotesize\begin{verbatim}
+    q = ASR(h, 50)                 signed quantum exponent
+    H = h AND (2^49 - 1)           upper 49 coefficient bits
+    s = LSR(h, 49) AND 1           sign
+    L = l                          lower 64 coefficient bits
+\end{verbatim}
+}
+
+The mask and arithmetic shift have no data dependency on each other, allowing a superscalar processor to execute them concurrently as soon as $h$ is available. The two-operation claim concerns the coefficient and exponent. Extracting the sign separately requires additional work. Routines that compare or copy sign and exponent together can instead use the upper 15 bits as a unit.
+
+For example, $-$1.00 has C = 100, q = $-$2 and s = 1. The two words in hexadecimal are $h$ = FFFA000000000000 and $\ell$ = 0000000000000064. The shift sign-extends the exponent to $-$2. The mask yields zero, leaving the entire coefficient in $\ell$. Changing the coefficient to zero preserves the sign and the hundredths quantum.
+
+\subsection{When a coefficient bound eliminates classification}
+Let F denote the unsigned contents of the low 113 bits, including for special values. The encoding in Section 3 partitions all valid inputs into two disjoint ranges.
+
+{\footnotesize\begin{verbatim}
+    finite        0 <= F < 10^34
+    non-finite    31 * 2^108 <= F < 2^113
+\end{verbatim}
+}
+
+\textbf{Coefficient bound rule.} If an arithmetic path already guarantees F $<$ 31 $\times$ 2$^{108}$ for each operand it uses, every such operand is finite. This follows immediately from the lower bound for specials. No instruction need compare F with that constant. The existing test need only imply the bound.
+
+H = 0 tests whether the coefficient fits in 64 bits. A zero coefficient field identifies finite zeros of either sign at any quantum. Canonical BID128 infinity passes both tests, as does a canonical BID128 NaN with a zero payload, and a NaN with any payload below 2$^{64}$ passes the first. UBD reserves only otherwise unused coefficient patterns for specials, preserving all 34 digits of finite precision.
+
+Passing the coefficient magnitude test guarantees that the operand is finite. Failing the test indicates either a non-finite operand or a finite operand whose coefficient exceeds the fast path's capacity. When the exact class matters, the exponent prefix supplies it directly. Each predicate below stands alone.
+
+{\footnotesize\begin{verbatim}
+    nonfinite    LSR(h, 60) ==  7
+    infinity     LSR(h, 59) == 14
+    NaN          LSR(h, 59) == 15
+    quiet NaN    LSR(h, 58) == 30
+    signaling    LSR(h, 58) == 31
+\end{verbatim}
+}
+
+\subsection{Payload reconstruction}
+Only a caller that needs a NaN payload has to join the split fields. For a NaN, let a be bits 51--50 of $h$ and let m be the low 44 bits of $h$. The payload is (a $\times$ 2$^{44}$ + m) $\times$ 2$^{64}$ + $\ell$. For example, payload 2$^{108}$ has a = 1, m = 0 and $\ell$ = 0. A zero payload has the same coefficient field, but a = 0. Testing the NaN class never requires this reconstruction.
+
+\section{Consequences for decimal operations}
+\subsection{Quantum, sign and integer conversion}
+For finite operands, comparing the upper 14 bits compares their quanta, even for signed zeros. A signed shift supplies the numerical exponent when an operation needs it. For example, quantization to a specified finite exponent can take the target scale from the second operand without reading its coefficient. Rounding and range checks still apply to the rescaled first operand.
+
+Copying a sign requires replacing bit 49 of $h$. Negation toggles that bit and absolute value clears it. The same bit operations preserve every other field for finite values, infinities and NaNs. For an unsigned 64-bit integer n, the word pair (0, n) encodes n directly at q = 0. These operations illustrate the difference between accessing a field and decoding an entire operand.
+
+\subsection{A shared input test for several operations}
+A routine using 64-bit input coefficients can test (H$_{1}$ OR H$_{2}$) = 0. This one condition certifies both the width and finiteness of both inputs. It works for a two-word sum, a 64-by-64-bit product and a division kernel with a single-word divisor and dividend. Each operation still has its own result requirements. Division, for example, must handle a zero divisor. The saving is the elimination of a separate special-value check wherever the width restriction already applies.
+
+\subsection{Multiplication and division}
+For finite multiplication the preferred exponent is q$_{1}$ + q$_{2}$. For division it is q$_{1}$ $-$ q$_{2}$ [1]. UBD permits both exponent calculations to proceed independently of coefficient arithmetic. With biased exponents the bias already cancels in a difference. For a product an implementation can combine a bias correction with other arithmetic. Counting a fixed saving for every operation would therefore overstate the benefit.
+
+A product bound alone cannot exclude special inputs. Multiply the UBD infinity encoding by zero at q = $-$6176. The raw exponent sum is 7168 $-$ 6176 = 992 and the integer product is zero. Both appear admissible, yet the operation is invalid. An input bound such as H$_{1}$ + H$_{2}$ $<$ 2$^{48}$ rejects the pair. With that bound, an in-range exponent sum and a full product below 2$^{112}$ suffice for an exact finite product.
+
+\subsection{A bound that also establishes precision}
+\textbf{Proposition 2.} Let T$_{i}$ denote the upper 15 bits of a valid word and H$_{i}$ its high coefficient field. Aligned same-sign addition is exact at the common exponent if
+
+\[ T_1=T_2 \quad\text{and}\quad H_1+H_2<2^{48}. \]
+
+\textbf{Proof.} A special operand has H$_{i}$ $\geq$ 31 $\times$ 2$^{44}$ $\geq$ 2$^{48}$. The high sum, computed without truncation, excludes such an operand. Equality of T then gives a common sign and exponent. Even with both low words maximal,
+
+\[ C_1+C_2\leq (2^{48}-1)2^{64}+2(2^{64}-1)=2^{112}+2^{64}-2<10^{34}. \]
+
+Thus no rounding is needed. For subtraction at equal exponents the same bound covers opposite signs. For like signs the magnitude difference cannot exceed the larger input. Exact cancellation still requires the appropriate sign of zero. The test is sufficient only. For example, adding zero to 2$^{112}$ at q = 0 fails the bound despite being exact.
+
+\section{Evaluating the decoding claims}
+\subsection{Finite coefficient and exponent recovery}
+The first experiment isolates field extraction. Each function in Appendix A takes the high word of a known finite value and returns the upper coefficient bits and the unbiased exponent. The low word is unchanged. No sign extraction, validation, special-value check or arithmetic operation is included. Canonical BID128 is the control.
+
+\begin{center}\footnotesize\setlength{\tabcolsep}{4pt}\begin{tabular}{llll}\toprule
+\textbf{Table 1. Target} & \textbf{UBD} & \textbf{BID128} & \textbf{Difference} \\
+\midrule
+AArch64 & 2 & 4 & 2 \\
+x86-64 & 4 & 5 & 1 \\
+\bottomrule
+\end{tabular}\end{center}
+
+Apple Clang 21.0.0 at -O3 emits an arithmetic shift and a mask for UBD on AArch64. BID uses the same mask, a bit-field extract, a move of $-$6176 and an addition. On x86-64 both functions materialize a mask. The BID version folds the bias adjustment into an address calculation. These counts include register transfers and constant materialization and exclude frame setup, teardown and return.
+
+\subsection{Classification in an arithmetic routine}
+The second experiment examines the cost of classification. Neither encoding needs to unbias an exponent to compare packed sign and exponent fields. For the predicate of Proposition 2, canonical BID128 must additionally exclude a pair of like-signed infinities or NaNs. Testing one operand suffices when the upper fields agree. Appendix A's Boolean functions compile to 8 versus 10 instructions on AArch64 and 13 versus 19 on x86-64, with UBD first.
+
+The application routine d128\_add\_tte uses a narrower condition. Write x and y for the two high words. Equality of x and y together with a zero high coefficient field in x admits two 64-bit coefficients. UBD thereby excludes all specials. The BID library also rejects steering bits 11 to exclude specials and the alternate finite layout. The exact tests appear in Appendix C.
+
+\begin{center}\footnotesize\setlength{\tabcolsep}{4pt}\begin{tabular}{llllll}\toprule
+\textbf{Table 2. Target} & \textbf{Tests} & \textbf{Add} & \textbf{Other} & \textbf{Totals} & \textbf{Fewer} \\
+\midrule
+AArch64 & 3 / 6 & 2 & 0 & 5 / 8 & 37.5\% \\
+x86-64 & 6 / 11 & 4 & 0 & 10 / 15 & 33.3\% \\
+POWER9 & 4 / 9 & 8 & 0 & 12 / 17 & 29.4\% \\
+z17 & 3 / 6 & 5 & 11 & 19 / 22 & 13.6\% \\
+\bottomrule
+\end{tabular}\end{center}
+
+Each pair gives UBD followed by BID. Shared columns count addition including result moves, and other work including z17 memory and frame handling. The final column gives the reduction relative to BID. The branch counts toward the test. Returns, slow paths and POWER9 global-entry setup are excluded. All differences arise in operand testing. These are instruction counts for the specified code, not throughput measurements.
+
+\section{Validation and practical limits}
+\subsection{Conformance and boundary tests}
+Table 3 shows the full Rosetta results from each implementation's continuous-integration run on 23 December 2026 [2]. The counts are per implementation for C, C\#, Go, Java, Kotlin, Rust, Swift and Zig. They exclude the project's separate hand-authored tests.
+
+\begin{center}\footnotesize\setlength{\tabcolsep}{4pt}\begin{tabular}{llll}\toprule
+\textbf{Table 3. External suite} & \textbf{Passed} & \textbf{Skipped} & \textbf{Failed} \\
+\midrule
+Cowlishaw/IBM decTest & 12,704 & 160 & 0 \\
+IBM FPgen (fptest) & 24,602 & 0 & 0 \\
+Intel libbid & 25,256 & 3,281 & 0 \\
+Cairo University [6] & 8,945,188 & 0 & 0 \\
+Total & 9,007,750 & 3,441 & 0 \\
+\bottomrule
+\end{tabular}\end{center}
+
+The Cairo University vectors [6] exercise six operations in depth across rounding directions. They cover addition, subtraction, multiplication, fused multiply-add, division and square root. The other three suites broaden the range of operations tested.
+
+Of the Intel skips, 3,222 concern unsupported conversions to 32-bit integers. The remaining skips reflect documented disagreements with expected results under IEEE 754-2019 [2]. The separate Java public API runner uses fewer Intel vectors, with 19,532 passes, 3,281 skips and no failures.
+
+On AArch64 both field kernels recovered the expected H and q for all 12,288 exponents, both signs and the seven coefficients in Appendix B (172,032 inputs per format). We separately checked the UBD class markers for both infinities and 44 NaNs. For each sign and NaN kind we recovered payloads 0 and 10$^{33}$ $-$ 1 and the three integers centered on each of the first three positive multiples of 2$^{108}$. Both addition predicates agreed with Proposition 2's condition on all 7,744 ordered pairs in Appendix B, accepting 220.
+
+\subsection{Where the representation pays for itself}
+An implementation can parse text directly into UBD. An application exchanging binary BID or DPD data must account for conversion. In particular, a BID-native consumer can retain canonical input without repacking it.
+
+A simple cost model clarifies the role of interchange. Let D be the incremental time to convert one value into UBD and back relative to retaining BID, and let d be the mean time saved per arithmetic use, including fallback paths. For k uses the model favors UBD when k $\times$ d $>$ D. Even repeated use need not recover the conversion cost if d is small. Static instruction counts alone determine neither parameter.
+
+The trade also depends on which fields an application uses. A routine that needs only the coefficient gains little over canonical BID128. A routine that frequently recovers signed exponents, or already bounds its input coefficients, can use the layout more fully.
+
+\section{Conclusion}
+UBD uses spare coefficient patterns to make a common arithmetic precondition do two jobs. A sufficiently restrictive input bound selects the integer arithmetic a routine can use and simultaneously excludes every infinity and NaN. In the four compiled addition paths this accounts for the entire instruction-count difference. A separate benefit, direct recovery of the unbiased exponent, applies to routines that need the numerical scale. Neither benefit requires a wider representation.
+
+\section*{Acknowledgments}
+The author used OpenAI ChatGPT and Anthropic Claude to assist with manuscript preparation, technical exposition, and the design and execution of selected validation experiments. The author assumes full responsibility for the contents of this paper.
+
+
+\section*{Appendix A  Reproducing the decoding experiments}
+Save the following translation unit as decode.c. The targets use 64-bit long long and arithmetic signed right shift. The conversion to signed in the UBD function uses the target compiler's two's-complement interpretation of the input bits.
+
+{\footnotesize\begin{verbatim}
+typedef unsigned long long U;
+typedef long long S;
+typedef struct { U h; S q; } Fields;
+Fields ubd(U h) {
+    return (Fields){h & ((1ULL << 49) - 1), (S)h >> 50};
+}
+Fields bid(U h) {
+    return (Fields){h & ((1ULL << 49) - 1),
+                    (S)((h >> 49) & 16383) - 6176};
+}
+int gate_ubd(U x, U y) {
+    U m = (1ULL << 49) - 1;
+    return ((x >> 49) == (y >> 49)) &
+           (((x & m) + (y & m)) < (1ULL << 48));
+}
+int gate_bid(U x, U y) {
+    return gate_ubd(x,y) & (((x >> 58) & 31) < 30);
+}
+\end{verbatim}
+}
+
+Use Apple Clang 21.0.0 (clang-2100.5.3.3) for the two targets. Cross-compilation suffices for the static counts.
+
+{\footnotesize\begin{verbatim}
+clang -target arm64-apple-macos15 -O3 -S decode.c -o arm64.s
+clang -target x86_64-apple-macos15 -O3 -S decode.c -o x86_64.s
+\end{verbatim}
+}
+
+For each function, count instructions from its label to the return, excluding the return itself. On x86-64 also omit the frame-pointer push, stack-to-frame move and frame-pointer pop. Keep other moves. No helper call remains in either compiled addition predicate.
+\section*{Appendix B  Boundary cases}
+Form the Cartesian product of both signs, exponents $-$6176, $-$1, 0, 1 and 6111, and coefficients 0, 1, 2$^{64}$ $-$ 1, 2$^{64}$, 2$^{112}$ $-$ 1, 2$^{112}$ and 10$^{34}$ $-$ 1. Add both infinities and both signs of quiet and signaling NaNs with payloads 0, 2$^{108}$ $-$ 1, 2$^{108}$ and 10$^{33}$ $-$ 1. Reject every pair containing a special. For finite pairs use Proposition 2's admission condition as the reference.
+
+\section*{Appendix C  Application addition listings}
+The author supplied these disassemblies of the application entry point. The left column shows d128 and the right column shows c-bid. Spaces align corresponding instructions. Labels replace unresolved branch destinations. The slow label leads to d128\_add\_slow\_tte.
+
+The wrapper returns d128\_add\_tte(x, y). All builds used -O3. Apple Clang 21 produced the first two listings. With x and y denoting high words, UBD tests whether (x XOR y) OR (x $<$$<$ 15) is zero in 64 bits. BID also ORs in x AND (x $<$$<$ 1) AND 0x4000000000000000 to detect steering bits 11. Either accepted sum is at most 2$^{65}$ $-$ 2, so a carry cannot change the sign or exponent.
+
+\subsection*{AArch64}
+{\footnotesize\begin{verbatim}
+d128 (UBD)                        c-bid (BID)
+
+eor  x8, x3, x1                   eor  x8, x3, x1
+orr  x8, x8, x1, lsl #15          orr  x8, x8, x1, lsl #15
+                                  and  x9, x1, x1, lsl #1
+                                  and  x9, x9, #0x4000000000000000
+                                  orr  x8, x8, x9
+cbz  x8, fast                     cbz  x8, fast
+b    slow                         b    slow
+fast:                             fast:
+adds x0, x2, x0                   adds x0, x2, x0
+cinc x1, x1, hs                   cinc x1, x1, hs
+ret                               ret
+\end{verbatim}
+}
+
+\subsection*{x86-64}
+{\footnotesize\begin{verbatim}
+d128 (UBD)                        c-bid (BID)
+
+mov  rax, rcx                     mov  rax, rcx
+xor  rax, rsi                     xor  rax, rsi
+mov  r8, rsi                      mov  r8, rsi
+shl  r8, 15                       shl  r8, 15
+                                  lea  r9, [rsi + rsi]
+                                  and  r9, rsi
+                                  movabs r10, 0x4000000000000000
+                                  and  r10, r9
+                                  or   r10, r8
+or   r8, rax                      or   r10, rax
+jne  slow                         jne  slow
+add  rdx, rdi                     add  rdx, rdi
+adc  rsi, 0                       adc  rsi, 0
+mov  rax, rdx                     mov  rax, rdx
+mov  rdx, rsi                     mov  rdx, rsi
+ret                               ret
+\end{verbatim}
+}
+
+On AArch64 a successful test branches over the slow call. On x86-64 it falls through to the addition. The two x86-64 moves following the carry instruction place the result in the return registers. The instruction totals in Table 2 include both moves.
+
+\subsection*{Carry handling on the IBM targets}
+On POWER9, GCC compares the original low word with the sum, then selects zero or one to add to the high word. On z17, GCC compares the same quantities, forms the carry in a zeroed register and adds it to the high word. Both libraries use the same sequence on each target. Consequently, any improvement in carry propagation would change the totals and percentage savings while leaving the absolute test difference intact if the tests stayed unchanged.
+
+\subsection*{POWER9}
+GCC 15.2 used -O3 -mcpu=power9. The low and high words arrive in r3 and r4 for x and in r5 and r6 for y. Both functions begin with addis r2,r12,0 and addi r2,r2,0 to establish the table of contents pointer at global entry. Table 2 and the listing omit this common setup.
+
+{\footnotesize\begin{verbatim}
+d128 (UBD)                        c-bid (BID)
+
+                                  sldi   r9,r4,1
+xor    r8,r4,r6                   xor    r8,r4,r6
+sldi   r11,r4,15                  sldi   r0,r4,15
+                                  and    r9,r9,r4
+                                  or     r8,r8,r0
+                                  rldicr r9,r9,1,0
+                                  srdi   r9,r9,1
+or.    r8,r8,r11                  or.    r8,r8,r9
+bne    slow                       bne    slow
+mr     r7,r3                      mr     r11,r3
+add    r3,r5,r3                   add    r3,r5,r3
+mr     r10,r4                     mr     r10,r4
+li     r9,0                       li     r9,0
+li     r4,1                       li     r4,1
+cmpld  r7,r3                      cmpld  r11,r3
+iselgt r4,r4,r9                   iselgt r4,r4,r9
+add    r4,r4,r10                  add    r4,r4,r10
+blr                               blr
+\end{verbatim}
+}
+
+\subsection*{z17}
+GCC 15.2 used -O3 -march=z17 -mno-vx -fno-stack-protector. Registers r3 and r4 point to the input structures and r2 points to the result. Each structure stores its low word at offset 0 and its high word at offset 8. Four loads, two stores, stmg, lay, two lgr instructions and lmg account for the eleven shared instructions. The second rosbg in c-bid merges the steering-bit test into the predicate.
+
+{\footnotesize\begin{verbatim}
+d128 (UBD)                        c-bid (BID)
+
+stmg   %r10,%r15,80(%r15)         stmg   %r10,%r15,80(%r15)
+lg     %r5,8(%r3)                 lg     %r5,8(%r3)
+lg     %r10,8(%r4)                lg     %r10,8(%r4)
+                                  sllg   %r0,%r5,1
+lg     %r0,0(%r3)
+xgrk   %r1,%r5,%r10               xgrk   %r1,%r5,%r10
+                                  ngr    %r0,%r5
+lg     %r3,0(%r4)
+lay    %r15,-192(%r15)
+lgr    %r11,%r2
+rosbg  %r1,%r5,0,48,15            rosbg  %r1,%r5,0,48,15
+                                  lg     %r14,0(%r3)
+                                  lay    %r15,-192(%r15)
+                                  rosbg  %r1,%r0,1,1
+                                  lg     %r3,0(%r4)
+                                  lgr    %r11,%r2
+cgijne %r1,0,slow                 cgijne %r1,0,slow
+agr    %r3,%r0                    agr    %r3,%r14
+stg    %r3,0(%r2)                 stg    %r3,0(%r2)
+clgr   %r0,%r3                    clgr   %r14,%r3
+lghi   %r2,0                      lghi   %r2,0
+alcgr  %r2,%r2                    alcgr  %r2,%r2
+agr    %r2,%r5                    agr    %r2,%r5
+stg    %r2,8(%r11)                stg    %r2,8(%r11)
+lgr    %r2,%r11                   lgr    %r2,%r11
+lmg    %r10,%r15,272(%r15)        lmg    %r10,%r15,272(%r15)
+br     %r14                       br     %r14
+\end{verbatim}
+}
+
+\begin{thebibliography}{9}
+\bibitem{ref1} IEEE. IEEE Standard for Floating-Point Arithmetic. IEEE Std 754-2019, 2019. DOI 10.1109/IEEESTD.2019.8766229.
+
+\bibitem{ref2} Miguel. UBD: An Unpacked Binary Decimal Format for Fast Software Decoding of IEEE 754 decimal128. Decimal128 white paper, 2026. \url{https://migueldecimal128.github.io/decimal128-www/whitepapers/ubd.html}
+
+\bibitem{ref3} M. F. Cowlishaw. Densely Packed Decimal Encoding. IEE Proceedings --- Computers and Digital Techniques 149(3), 102--104, 2002.
+
+\bibitem{ref4} M. Cornea, J. Harrison, C. Anderson, P. T. P. Tang, E. Schneider and E. Gvozdev. A Software Implementation of the IEEE 754R Decimal Floating-Point Arithmetic Using the Binary Encoding Format. IEEE Transactions on Computers 58(2), 148--162, 2009.
+
+\bibitem{ref5} Intel Corporation. bid128\_next.c, GCC libbid, lines 301--317. ChromiumOS GCC mirror, branch stabilize-5116.88.B. \url{https://chromium.googlesource.com/chromiumos/third_party/gcc/+/refs/heads/stabilize-5116.88.B/libgcc/config/libbid/bid128_next.c}
+
+\bibitem{ref6} A. A.-F. R. Sayed-Ahmed. Verification of Decimal Floating-Point Operations. MSc thesis, Faculty of Engineering, Cairo University, 2011.
+\end{thebibliography}
+\end{document}
