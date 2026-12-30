@@ -354,14 +354,15 @@ in fact, evidence *for* independence: identical corpora would not diverge.
 
 - **Transcendental flags (`intel`).** Intel's `exp` and `exp10` are
   faithfully-rounded transcendental *extensions* — beyond the operations IEEE
-  754-2019 requires of decimal — and their exception bookkeeping is
-  correspondingly loose. Two families of Intel vectors carry demonstrably wrong
-  flags: `exp` of a tiny nonzero input rounds to exactly `1.0` yet is marked
-  *exact* (the result is inexact, and this library signals it); and `exp10`
-  results that flush to ±0 or ±∞ are marked *inexact only*, dropping the
-  underflow/overflow flag the standard requires alongside. On these ~29 vectors
-  the *value* agrees and only Intel's flags are wrong, so they are line-skipped
-  rather than reconciled. The flag problems are confined to `exp`/`exp10`:
+  754-2019 requires of decimal, where exact flags are recommended rather than
+  required. Two families of Intel vectors carry flags that differ from those of
+  the exactly computed result: `exp` of a tiny nonzero input rounds to exactly
+  `1.0` and is marked *exact* (the exactly computed result is inexact, and this
+  library signals it); and `exp10` results that flush to ±0 or ±∞ are marked
+  *inexact only*, without the underflow/overflow flag that IEEE 754 pairs with
+  inexact in those cases. On these ~29 vectors the *value* agrees and only the
+  flags differ, so they are line-skipped rather than reconciled. The flag
+  differences are confined to `exp`/`exp10`:
   `sqrt` — the one IEEE-*required*, correctly-rounded operation among these — and
   Intel's own `log`, `log10`, `expm1` and `log1p` all match this library
   bit-for-bit, with no skips at all.
