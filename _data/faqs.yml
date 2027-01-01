@@ -351,9 +351,11 @@
   category: "Project & Roadmap"
   question: "How is it licensed?"
   answer: >-
-    MIT License on all decimal128 implementations.
-    Note that the `decimal128-app-benchmark repo is GPLv3 because it contains the
-    UW-Madison DFP Decimal Floating point application suite ... which was/is GPL. 
+    MIT License on all decimal128 implementations. (`decimal128-c-libbid` also
+    includes Intel code under its BSD 3-Clause license.) The repositories that
+    contain or derive from the UW-Madison decimal floating-point application
+    suite are GPLv3, because that suite is GPL: `decimal128-app-benchmark`,
+    `decimal128-resources-gpl` and `decimal128-software-vs-hardware`.
 
 - id: roadmap-2
   category: "Project & Roadmap"
